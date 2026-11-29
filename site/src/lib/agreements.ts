@@ -95,13 +95,15 @@ export const rowTitle = (r: AgreementRow): string => (r.acronym ? `${r.name} (${
 export const wtoRtaUrl = (id: number): string => `https://rtais.wto.org/UI/PublicShowRTAIDCard.aspx?rtaid=${id}`;
 export const aricUrl = (id: number): string => `https://aric.adb.org/fta.php?id=${id}`;
 
-// Catalogue IDs of contract 5.1, shown as codes: the records link the catalogue pages themselves
-// (`links`), so the site builds no URL from them.
+// Catalogue IDs of contracts 5.1 and 5.3, shown as codes: the records link the catalogue pages
+// themselves (`links`), so the site builds no URL from them.
 export function catalogueIds(a: Agreement): [string, string | undefined][] {
   return [
     ['WTO PTA Database ID', a.wto_pta_ids?.length ? a.wto_pta_ids.join(', ') : undefined],
     ['GPTAD ID', a.gptad_id != null ? String(a.gptad_id) : undefined],
     ['World Bank DTA ID', a.dta_id != null ? String(a.dta_id) : undefined],
+    ['DESTA ID', a.desta_id != null ? String(a.desta_id) : undefined],
+    ['EDIT document ID', a.edit_uuid ?? undefined],
     ['UNCTAD IIA Navigator ID', a.unctad_iia_id != null ? String(a.unctad_iia_id) : undefined],
     ['UN Treaty Series registration', a.unts_registration ?? undefined],
   ];

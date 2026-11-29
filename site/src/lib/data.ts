@@ -146,6 +146,8 @@ export interface Agreement {
   wto_pta_ids: number[] | null;
   gptad_id: number | null;
   dta_id: number | null;
+  desta_id: number | null;
+  edit_uuid: string | null;
   unctad_iia_id: number | null;
   unts_registration: string | null;
   wikidata_id: string | null;

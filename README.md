@@ -19,7 +19,7 @@ Address: <https://internacia.io/> (the old <https://datenoio.github.io/internaci
 
 ## What the site will offer
 
-- A card for every country and territory (256), organization or grouping (1,774), trade agreement
+- A card for every country and territory (256), organization or grouping (1,775), trade agreement
   (5,309), block type (83) and topic (154) in internacia-db.
 - Membership maps, accession and founding timelines, a headquarters map, organization comparison
   and hierarchy views, and a statistics and coverage page.

@@ -188,6 +188,8 @@ const agreement: Schema = {
     wto_pta_ids: { type: ['array', 'null'], items: { type: 'integer' }, description: 'Contract 5.1: WTO Preferential Trade Arrangements Database ids.' },
     gptad_id: { type: ['integer', 'null'], description: 'Contract 5.1: World Bank GPTAD agreement id.' },
     dta_id: { type: ['integer', 'null'], description: 'Contract 5.1: World Bank Deep Trade Agreements id.' },
+    desta_id: { type: ['integer', 'null'], description: 'Contract 5.3: DESTA list of treaties number of the base treaty.' },
+    edit_uuid: { ...strOrNull, description: 'Contract 5.3: EDIT investment treaty document uuid; records signed on the same day may share one (successor-state or bilateral records of one treaty).' },
     unctad_iia_id: { type: ['integer', 'null'], description: 'Contract 5.1: UNCTAD IIA Navigator treaty id.' },
     unts_registration: { ...strOrNull, description: 'Contract 5.1: UN Treaty Series registration number.' },
     verification: strOrNull,
