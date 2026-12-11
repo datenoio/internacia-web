@@ -45,7 +45,7 @@ function addRule(rule: string) {
   ruleSheet?.insertRule(rule, ruleSheet.cssRules.length);
 }
 
-const cssEscape = (s: string) => (window.CSS?.escape ? CSS.escape(s) : s.replace(/["\\]/g, '\\$&'));
+const cssEscape = (s: string) => (typeof window.CSS?.escape === 'function' ? CSS.escape(s) : s.replace(/["\\]/g, '\\$&'));
 const fmt = (n: number) => n.toLocaleString('en');
 
 // The visible name of a filter: the text of its <label>, without the options of a select.

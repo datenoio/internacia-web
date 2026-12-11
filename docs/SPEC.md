@@ -921,7 +921,11 @@ keep working. Until the domain existed, the site deployed there with a `noindex`
 - `data-bump.yml` runs daily and on manual dispatch. It reads the latest release of
   `datenoio/internacia-db`; if it is newer than the pin, it runs `fetch.py`, updates
   `internacia.lock.json` and opens a pull request with a summary: version, contract version,
-  counts added and removed, schema hash changes.
+  counts added and removed, schema hash changes. Before the pull request it builds the site, runs
+  `check_site.py` and the axe and Lighthouse audit of §12: new data changes table row heights and
+  page sizes, and the Site workflow, which pull requests opened with `GITHUB_TOKEN` do not start,
+  would otherwise first audit them on `main`, where a failure blocks the deploy. A failed audit
+  opens the pull request as a draft with a warning and fails the workflow.
 - A release with a new contract MAJOR stops the bump on purpose at `bump.py update`, before the lock
   moves and before any pull request. The pipeline must be updated first: a pull request raises
   `CONTRACT_MAJOR` in `pipeline/lock.py` with the code the new contract needs and moves the lock
@@ -987,7 +991,8 @@ The build fails when any of these checks fails.
 | Links | No broken internal links (lychee, offline mode); external links checked weekly, not on every build |
 | Redirects | Every non-disambiguated alias has a redirect page that points to an existing page in its target section (a `moved` intblock ID: an agreement card) |
 | Accessibility | axe-core finds no serious or critical issues on the sample pages |
-| Performance | Lighthouse CI meets [§10.4](#104-performance-budgets) on sample pages |
+| Performance | Lighthouse CI meets [§10.4](#104-performance-budgets) on sample pages; the trade agreements index HTML and the entity finder index (`search-index.json`, §7.4) stay within their gzip budgets |
+| Types | `astro check` finds no type errors in `.ts` and `.astro` files |
 | Structured data | JSON-LD on sample pages parses and matches the expected types |
 | Guardrails | No page or JSON contains fields that internacia-db does not export, except `_`-prefixed derived fields |
 | Embeds | A widget exists exactly for the cards that offer one, has the card's map data or current memberships, is `noindex`, has the card as canonical URL and links to it with the licence |
@@ -1039,7 +1044,7 @@ Decisions taken in M2a: block types are shown as a bar chart, not a treemap (V9)
 compare 78 magnitudes more precisely; the feed lists internacia-db releases from the GitHub API,
 with record counts for the release the site is built from (per-release diffs are not published);
 pull requests opened by `data-bump.yml` with `GITHUB_TOKEN` do not start the Site workflow, so
-the bump workflow builds and checks the site itself.
+the bump workflow builds, checks and (since 2026-12) audits the site itself.
 
 Decisions taken in M2b: the map explorer combines V1 and V2 (`/explore/map/?id=` and
 `?mode=count&type=&scope=`); count mode uses `/api/v1/memberships.json` (every current edge,

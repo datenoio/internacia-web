@@ -56,7 +56,8 @@ interface translations (M3b)
   `internacia-receive` (the only command the deploy key may run), `setup.sh`, Caddy config, and
   the steps of the move in its README.
 - `.github/workflows/data-bump.yml` — daily; `pipeline/bump.py` moves the lock to a newer release,
-  the workflow builds and checks the site and opens a pull request.
+  the workflow builds, checks and audits the site (axe, Lighthouse) and opens a pull request; a
+  failed audit opens it as a draft that says so and fails the workflow.
 - The pipeline reads one internacia-db contract MAJOR, `CONTRACT_MAJOR` in `pipeline/lock.py`
   (currently 5; the lock pins v5.3.0, contract 5.3). `bump.py update` refuses a release with another MAJOR and leaves the lock as it
   is; a lock with another `contract_major` fails to load. For a new MAJOR, raise the constant
@@ -71,7 +72,7 @@ Run from the repository root, in this order:
 .venv/bin/python pipeline/fetch.py
 .venv/bin/python -m pytest pipeline/tests
 .venv/bin/python pipeline/build_data.py
-(cd site && npm ci && npm run build)
+(cd site && npm ci && npm run check && npm run build)   # check: astro check, types of .ts and .astro
 .venv/bin/python pipeline/check_site.py
 (cd site && npx playwright install chromium && npm run audit)   # axe + Lighthouse; --no-lh for axe only
 ```
@@ -122,8 +123,8 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   `check_site.py` compares party roles and instruments in every form with the tables.
 - The entity finder index (`/api/v1/search-index.json`, ≤ 300 KB gzip) leaves out investment
   treaties: with them it is about 360 KB gzip (v5.1.0), without them about 280 KB (298 KB with
-  v5.2.0 and v5.3.0, 2 KB under the budget; no check enforces it, so measure it on every data bump: `gzip -6c
-  site/dist/api/v1/search-index.json | wc -c`). Pagefind and the country cards still find them.
+  v5.2.0 and v5.3.0, 2 KB under the budget). `check_site.py` fails the build above 300,000 bytes
+  gzip (`SEARCH_INDEX_GZIP_MAX`). Pagefind and the country cards still find them.
 - The trade agreements registry has no alias table: a record removed upstream loses its card and
   its URL gets the 404 page (v5.2.0 removed `COMX`, a duplicate of `G-3`; SPEC §5.3, Q8). Do not
   add a redirect of the site's own.
