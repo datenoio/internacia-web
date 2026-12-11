@@ -701,8 +701,10 @@ Google Dataset Search.
   it does, `lastmod` switches to them.
 - `robots.txt` allows all crawlers, including AI crawlers, and points to the sitemap and
   `llms.txt` (policy confirmed with the owner, see [§15](#15-open-questions)).
-- `/feed.xml` (Atom): one entry per published data version, with counts of added, removed and
-  changed records.
+- `/feed.xml` (Atom): one entry per published data version. The entry of the release the site is
+  built from carries its record counts; the others carry the first line of their release notes.
+  Counts of added, removed and changed records need per-release diffs, which internacia-db does
+  not publish (decision in M2a, §13).
 - Open Graph and Twitter card tags on every page. Cards get a generated social image (name,
   type, small membership map) at build time.
 

@@ -341,6 +341,24 @@ def test_trade_agreement_parties_must_name_known_agreements():
         derive_agreements(release, {})
 
 
+@pytest.mark.parametrize(
+    "table, row",
+    [
+        ("trade_agreement_parties", {"agreement_id": "NOPE", "party_id": "FR", "party_type": "country", "status": "former_party"}),
+        ("trade_agreement_parties", {"agreement_id": "NOPE", "party_id": "EU", "party_type": "intblock", "status": "party"}),
+        ("country_trade_agreements", {"country_code": "FR", "agreement_id": "NOPE", "via": None, "role": "party"}),
+    ],
+)
+@pytest.mark.parametrize("derive", [derive_countries, derive_blocks])
+def test_cards_reject_unknown_agreements_before_lookup(table, row, derive):
+    # build_data derives country and intblock cards before agreements: they must fail with the
+    # registry message, not a KeyError.
+    release = make_release()
+    getattr(release, table).append(row)
+    with pytest.raises(DeriveError, match=f"{table} reference unknown agreements"):
+        derive(release, {}, {})
+
+
 def test_trade_agreement_instruments_must_name_known_agreements():
     release = make_release()
     release.trade_agreement_instruments.append({"agreement_id": "NOPE", "instrument_id": "upgrade-2020"})

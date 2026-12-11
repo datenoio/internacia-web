@@ -4,14 +4,14 @@ A static website for [internacia-db](https://github.com/datenoio/internacia-db):
 timelines for countries, international organizations and country groupings, made for people and
 for AI agents alike. Part of the [Dateno](https://dateno.io) open-source project.
 
-**Status:** milestone M1 — country and organization cards with Markdown and JSON twins,
-membership maps, a multilingual finder, OpenAPI, `llms.txt`, post-build checks and an
-accessibility/performance audit, plus block type, topic, geography and statistics pages (M2a)
-and explorers: membership map, accession and founding timelines, headquarters map, comparisons
-and hierarchy (M2b), full-text search and social images (M2c), embeddable widgets for other
-sites (M3a), the site's own domain (M3c), and the internacia-db trade agreements registry (data
-v5.0.0; investment treaties, preference scheme roles and instruments from v5.1.0). Next:
-interface translations (M3b).
+**Status:** milestones M0–M2, M3a and M3c are done: M1 has country and organization cards with
+Markdown and JSON twins, membership maps, a multilingual finder, OpenAPI, `llms.txt`, post-build
+checks and an accessibility/performance audit, plus block type, topic, geography and statistics
+pages (M2a) and explorers: membership map, accession and founding timelines, headquarters map,
+comparisons and hierarchy (M2b), full-text search and social images (M2c), embeddable widgets
+for other sites (M3a), the site's own domain (M3c), and the internacia-db trade agreements
+registry (data v5.0.0; investment treaties, preference scheme roles and instruments from
+v5.1.0). Next: interface translations (M3b).
 Address: <https://internacia.io/> (the old <https://datenoio.github.io/internacia-web/> redirects there).
 
 - Specification: [docs/SPEC.md](docs/SPEC.md)
