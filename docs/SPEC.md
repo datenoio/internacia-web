@@ -386,6 +386,14 @@ the header sticks to the top of the window (also on the intblock card).
    From v5.1.0 the summary counts each kind apart (trade agreements, investment treaties, trade
    relations agreements, preference schemes as beneficiary or as grantor), a "Kind" filter selects
    one, and "Role" and "Provisional application" columns appear when a row has one.
+   **Trading partners** follow (V12, [§8](#8-visualizations)): a summary, a map of the countries
+   that share an agreement in force or signed with this one, coloured by the first relation that
+   holds (a reciprocal agreement in force; a preference scheme in force, which the country grants,
+   receives or both; an agreement signed and not yet in force), and the partners in a collapsed
+   table with the agreements behind each. Investment treaties and trade relations agreements are
+   left out; under a preference scheme only a grantor and a beneficiary are partners; countries
+   covered through the same bloc are on the same side. The pipeline derives the list
+   (`_trade_partners`) from the view; the Markdown and JSON twins carry it.
 4. **Similar countries**: the five countries with the highest Jaccard overlap of current
    memberships, with the overlap figure. Computed at build time.
 5. **Identifiers**: alpha-2, alpha-3, numeric, M49, Wikidata, GeoNames, IOC, FIFA, FIPS (marked
@@ -563,14 +571,17 @@ See [§8](#8-visualizations). Each explorer has a shareable URL with its state i
   4. Notes (`notes`; IDs in backticks link to agreement or intblock cards).
   5. Parties: name (link to the country or intblock card), code, type, role (grantor or
      beneficiary), signed, provisional application, in force, joined (columns appear when used);
-     former parties in a collapsed list. Preference schemes carry the grantor note.
-  6. Countries covered (when a party is a bloc): the view's rows with "via" (and role).
+     former parties in a collapsed list. Preference schemes carry the grantor note. Without a bloc
+     party, the coverage map (V11) comes before the table.
+  6. Countries covered (when a party is a bloc): the coverage map (V11), then the view's rows with
+     "via" (and role).
   7. Instruments (`trade_agreement_instruments`): name with notes, kind, status, signed, in force,
      ended, coverage.
   8. Names, links, provenance. Provenance lists each source once with the fields it gives (a
      catalogue record cites one page for parties, status and dates); the JSON twin keeps the rows.
-- No map and no per-card social image: a linked intblock card has the map, and two-party
-  agreements gain little from one. The Markdown twin has the same facts and tables; the JSON twin
+- No per-card social image. The coverage map (V11) colours the countries covered by role (party
+  or party through a bloc; grantor or beneficiary on a preference scheme) and hatches the former
+  country parties; it adds no fact to the tables. The Markdown twin has the same facts and tables; the JSON twin
   is the registry row with `_` fields (`_parties`, `_countries`, `_block`, `_supersedes`,
   `_superseded_by`, `_parent`, `_children`, `_instruments`, `_alias_notes`).
 
@@ -729,6 +740,9 @@ Each chart has a caption, a legend, a "data behind this chart" table and a downl
 | V8 | Organization hierarchy | `/explore/hierarchy/`; block card | `partof`, `suborganizations` | Collapsible tree or sunburst (for example the UN system) | Expand, collapse, link to cards |
 | V9 | Block type landscape | Home; `/types/` | Intblocks by block type and scope | Treemap | Click a tile to open the type |
 | V10 | Statistics & coverage | `/stats/` | Field completeness per table, `last_verified` age | Heatmap of completeness; histogram of verification age; key figures | Link from each cell to the list of records missing that field (in internacia-db terms) |
+| V11 | Agreement coverage map | Agreement card | `country_trade_agreements` view (current coverage, a bloc party expanded to its members); former country parties | World map of the countries covered: party and party through a bloc, or grantor and beneficiary on a preference scheme; former parties hatched; next to the Countries covered table, else the Parties table | Hover shows role and bloc; hovering a row highlights its country and back; click opens the country card |
+| V12 | Trading partners | Country card | `country_trade_agreements` view: agreements in force or signed, not investment treaties or trade relations agreements | World map of the countries that share an agreement with the country, by the first relation that holds: a reciprocal agreement in force, a preference scheme in force (grantor and beneficiary only), an agreement signed and not yet in force; a table of the partners with the agreements behind each | Hover shows the relation and the direction of preferences; hovering a row highlights its country and back |
+| V13 | Agreements by year | `/explore/agreements/` | `trade_agreements.signed`, `agreement_type`, `status` | Columns by year signed (years before 1950 in one column), stacked by kind: trade agreements, preference schemes, trade relations agreements, investment treaties | Filter by kind and status; pick a year to list its agreements (`?year=`) |
 
 Base map: Natural Earth admin-0 at 1:110m (and 1:50m where zoom needs it) via the `world-atlas`
 TopoJSON, joined on ISO numeric code. Records that do not match a polygon (non-ISO codes, very
@@ -982,7 +996,7 @@ The build fails when any of these checks fails.
 | Count parity | Country cards = rows in `countries` (256 in v5.3.0); intblock cards = rows in `intblocks` (1,775); trade agreement cards = rows in `trade_agreements` (5,309); type pages = 83; topic pages = distinct topic keys |
 | Roster parity | For every intblock, the number of current members on the card = rows in `current_memberships` for it |
 | Twin parity | For a sample of 50 entities (and all featured ones), HTML, Markdown and JSON carry the same codes, names, statuses and dates; for every entity, route roles (HTML, Markdown, JSON, CSV) and border status (HTML, Markdown, JSON) agree |
-| Trade agreements | For every agreement, the parties in HTML, Markdown and JSON = its `party` rows in `trade_agreement_parties`, their grantor and beneficiary roles = the table's `role`, and its instruments = its rows in `trade_agreement_instruments` (contract 5.1); for every country, its trade agreements (with `via`) in HTML and JSON, and their IDs in Markdown, = its rows in `country_trade_agreements`, with the view's `role` in JSON and in the HTML kind filter |
+| Trade agreements | For every agreement, the parties in HTML, Markdown and JSON = its `party` rows in `trade_agreement_parties`, their grantor and beneficiary roles = the table's `role`, and its instruments = its rows in `trade_agreement_instruments` (contract 5.1); its coverage map (V11) = the view's countries and the former country parties on the base map; for every country, its trade agreements (with `via`) in HTML and JSON, and their IDs in Markdown, = its rows in `country_trade_agreements`, with the view's `role` in JSON and in the HTML kind filter; its trading partners (V12) are the same in HTML, Markdown, JSON and on the map, each through agreements that cover both countries, and the relation holds both ways; `/explore/agreements/` (V13) lists every agreement with a signing date once |
 | JSON validity | Every `/api/v1/` file validates against its schema in `/api/v1/schemas/` and against `openapi.json` |
 | Links | No broken internal links (lychee, offline mode); external links checked weekly, not on every build |
 | Redirects | Every non-disambiguated alias has a redirect page that points to an existing page in its target section (a `moved` intblock ID: an agreement card) |
@@ -1087,7 +1101,7 @@ Decisions taken when V6 was extended (after M3c):
   count as "no continent".
 
 - Block type, topic and geography pages.
-- Explorers V2–V10, home page map and treemap, Statistics & coverage page.
+- Explorers V2–V10 and V13, home page map and treemap, Statistics & coverage page.
 - Full-text search (Pagefind), social images, Atom feed, citation button.
 - `data-bump.yml`.
 

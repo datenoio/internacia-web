@@ -103,6 +103,15 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   cards and twins is in `lib/agreements.ts` (`CATALOGUE_NOTE`, `COVERAGE_NOTE`, …). The registry
   has no trade values: never add or rank by any. `check_site.py` compares parties and country
   coverage in every form with the table and the view.
+- Agreement maps (SPEC §8, V11–V13): `MembershipMap` takes `custom` (entries with a map class
+  and a label, a legend) for the agreement coverage map and the country's trading partners; the
+  three colour slots and the hatch stay the only classes. `derive.trade_partners` writes
+  `_trade_partners`: agreements in force or signed, not `investment` or `trade_relations`, roles
+  that pair up (both `party`, or grantor and beneficiary), never two countries covered through
+  the same bloc; one relation per partner (agreement, preferences, signed). Partner table rows
+  and the agreement card's party and covered rows carry `data-member` (the map's row link;
+  `check_site.py` reads it). `/explore/agreements/` embeds one array per dated agreement
+  (about 64 KB gzip).
 - Contract 5.1 registry facts: `investment` (3,507 records in v5.3.0, `-BIT` IDs) and `trade_relations`
   (`-TRA`) grant no preferences, and a preference scheme's parties have `role` grantor or
   beneficiary (`party` on every other agreement). Count them apart from trade agreements

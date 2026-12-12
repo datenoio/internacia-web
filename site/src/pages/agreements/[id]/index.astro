@@ -2,12 +2,14 @@
 // Trade agreement card (contract 5.0, SPEC §6.14): a registry record with its parties, dates and
 // catalogue IDs. A record linked to an intblock reads its parties from that intblock's roster.
 import Facts from '../../../components/Facts.astro';
+import MembershipMap from '../../../components/MembershipMap.astro';
 import Cite from '../../../components/Cite.astro';
 import PageToc from '../../../components/PageToc.astro';
 import Base from '../../../layouts/Base.astro';
 import { agreementById, agreements, type Agreement, type AgreementParty } from '../../../lib/data';
 import {
   CATALOGUE_NOTE,
+  COVERAGE_LEGEND,
   COVERAGE_NOTE,
   INSTRUMENTS_NOTE,
   PREFERENCE_SCHEME_NOTE,
@@ -19,6 +21,7 @@ import {
   agreementTypeLabel,
   aricUrl,
   catalogueIds,
+  coverageEntries,
   coverageLabel,
   instrumentKindLabel,
   instrumentStatusLabel,
@@ -71,12 +74,22 @@ const instrumentCols = {
   coverage: instruments.some((i) => i.coverage?.length),
 };
 const provenance = provenanceGroups(a.provenance);
+// Coverage map (SPEC §8, V11): the countries covered now and the former country parties, from the
+// tables below. It sits by the table it shows: Countries covered when a bloc is a party, else Parties.
+const covered = viaBloc && a._countries.length > 0;
+const coverage = coverageEntries(a, (id) => blockById().get(id)?.name);
+const coverageMap = coverage.length > 0 && {
+  caption: `Countries and territories covered by ${title}${coveredRole ? ', by role' : covered ? ', directly or through a bloc' : ''}`,
+  entries: coverage,
+  legend: Object.entries(COVERAGE_LEGEND(coveredRole)) as [string, string][],
+  zoomIn: 'Zoom to the countries covered',
+};
 const toc = [
   { id: 'facts', label: 'Key facts' },
   ...(hasRelated ? [{ id: 'related', label: 'Related records' }] : []),
   ...(a.notes ? [{ id: 'notes', label: 'Notes' }] : []),
   { id: 'parties', label: 'Parties', count: parties.length },
-  ...(viaBloc && a._countries.length > 0 ? [{ id: 'covered', label: 'Countries covered', count: a._countries.length }] : []),
+  ...(covered ? [{ id: 'covered', label: 'Countries covered', count: a._countries.length }] : []),
   ...(instruments.length > 0 ? [{ id: 'instruments', label: 'Instruments', count: instruments.length }] : []),
   ...(acronyms.length > 0 || otherNames.length > 0 ? [{ id: 'names', label: 'Names' }] : []),
   ...(links.length > 0 ? [{ id: 'links', label: 'Links' }] : []),
@@ -219,6 +232,7 @@ const description = `${title}: ${agreementStatusLabel(a.status).toLowerCase()} $
           : 'No parties are recorded.'}
       </p>
       {a.agreement_type === 'preference_scheme' && <p class="muted small">{PREFERENCE_SCHEME_NOTE}</p>}
+      {coverageMap && !covered && <MembershipMap custom={coverageMap} table="parties-table" />}
       {parties.length > 0 && (
         <div class="table-wrap" {...(partyLinks ? {} : { tabindex: '0', role: 'region', 'aria-label': 'Parties' })}>
           <table class="data" id="parties-table">
@@ -236,7 +250,7 @@ const description = `${title}: ${agreementStatusLabel(a.status).toLowerCase()} $
             </thead>
             <tbody>
               {parties.map((p) => (
-                <tr data-party={p.id} data-type={p.type} data-status={p.status} data-role={partyCols.role ? (p.role ?? '') : undefined}>
+                <tr data-member={p.id} data-type={p.type} data-status={p.status} data-role={partyCols.role ? (p.role ?? '') : undefined}>
                   <td>
                     {p.flag_emoji && <span aria-hidden="true">{p.flag_emoji} </span>}
                     {p.link === 'country' ? <a href={countryPath(p.id)}>{p.name}</a> : p.link === 'block' ? <a href={blockPath(p.id)}>{p.name}</a> : (p.name ?? p.id)}
@@ -273,7 +287,7 @@ const description = `${title}: ${agreementStatusLabel(a.status).toLowerCase()} $
               </thead>
               <tbody>
                 {former.map((p) => (
-                  <tr data-party={p.id} data-type={p.type} data-status={p.status}>
+                  <tr data-member={p.id} data-type={p.type} data-status={p.status}>
                     <td>
                       {p.link === 'country' ? <a href={countryPath(p.id)}>{p.name}</a> : p.link === 'block' ? <a href={blockPath(p.id)}>{p.name}</a> : (p.name ?? p.id)}
                       {p.note && <div class="muted small">{p.note}</div>}
@@ -293,10 +307,11 @@ const description = `${title}: ${agreementStatusLabel(a.status).toLowerCase()} $
       )}
     </section>
 
-    {viaBloc && a._countries.length > 0 && (
+    {covered && (
       <section class="card-section" aria-labelledby="covered">
         <h2 id="covered">Countries covered</h2>
         <p class="muted small">{COVERAGE_NOTE}</p>
+        {coverageMap && <MembershipMap custom={coverageMap} table="covered-table" />}
         <div class="table-wrap">
           <table class="data" id="covered-table">
             <thead>
@@ -309,7 +324,7 @@ const description = `${title}: ${agreementStatusLabel(a.status).toLowerCase()} $
             </thead>
             <tbody>
               {a._countries.map((c) => (
-                <tr data-country={c.code} data-via={c.via ?? ''}>
+                <tr data-member={c.code} data-via={c.via ?? ''}>
                   <td>
                     {c.flag_emoji && <span aria-hidden="true">{c.flag_emoji} </span>}
                     {c.name ? <a href={countryPath(c.code)}>{c.name}</a> : c.code}

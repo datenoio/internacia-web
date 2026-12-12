@@ -82,6 +82,19 @@ export interface CountryAgreement extends AgreementRow {
   via_name: string | null;
 }
 
+// A country that shares a trade agreement or a preference scheme with this one (derive.py
+// trade_partners): `relation` is the first that holds of a reciprocal agreement in force
+// (agreement), a preference scheme in force (preferences, which this country grants, receives or
+// both) and an agreement or scheme signed and not yet in force (signed).
+export interface TradePartner {
+  code: string;
+  name: string | null;
+  flag_emoji: string | null;
+  relation: 'agreement' | 'preferences' | 'signed';
+  preferences: 'grants' | 'receives' | 'both' | null;
+  agreements: string[];
+}
+
 export interface FormerCountryAgreement extends AgreementRow {
   role: string | null;
   joined: string | null;
@@ -282,6 +295,7 @@ export interface Country {
   _alias_notes: AliasNote[];
   _trade_agreements: CountryAgreement[];
   _former_trade_agreements: FormerCountryAgreement[];
+  _trade_partners: TradePartner[];
   _source_path: string;
   [key: string]: unknown;
 }

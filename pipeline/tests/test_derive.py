@@ -12,6 +12,7 @@ from derive import (
     derive_labels,
     include_is_current,
     primary_acronym,
+    trade_partners,
 )
 from release import Release
 
@@ -393,3 +394,58 @@ def test_contract_5_1_registry_fields():
     assert [(r["agreement_id"], r["role"], r["left"]) for r in de["_former_trade_agreements"]] == [("EU-GSP", "beneficiary", "2014-01-01")]
     eu = {b["id"]: b for b in derive_blocks(release, {}, {})}["EU"]
     assert {r["agreement_id"]: r["role"] for r in eu["_party_to_agreements"]} == {"EUBR": None, "EU-GSP": "grantor"}
+
+
+def test_trade_partners():
+    countries = [
+        {"code": c, "name": n, "iso3code": i, "flag_emoji": None}
+        for c, n, i in [("DE", "Germany", "DEU"), ("FR", "France", "FRA"), ("HK", "Hong Kong", "HKG"), ("JP", "Japan", "JPN"), ("KE", "Kenya", "KEN")]
+    ]
+
+    def row(code, agreement, kind, status, role="party", via=None):
+        return {"country_code": code, "agreement_id": agreement, "via": via, "role": role, "agreement_type": kind, "agreement_status": status}
+
+    view = [
+        row("DE", "DEFR", "fta", "in_force"),
+        row("FR", "DEFR", "fta", "in_force"),
+        # A bloc party: its members are on one side, so DE and FR are not partners under it.
+        row("DE", "EUHK", "fta", "in_force", via="EU"),
+        row("FR", "EUHK", "fta", "in_force", via="EU"),
+        row("HK", "EUHK", "fta", "in_force"),
+        # A preference scheme: two grantors are not partners; grantor and beneficiary are.
+        row("DE", "GSP", "preference_scheme", "in_force", role="grantor"),
+        row("FR", "GSP", "preference_scheme", "in_force", role="grantor"),
+        row("KE", "GSP", "preference_scheme", "in_force", role="beneficiary"),
+        row("JP", "JPKE", "fta", "signed"),
+        row("KE", "JPKE", "fta", "signed"),
+        # No partners: an investment treaty, a trade relations agreement, negotiations.
+        row("FR", "FRJP-BIT", "investment", "in_force"),
+        row("JP", "FRJP-BIT", "investment", "in_force"),
+        row("FR", "FRJP-TRA", "trade_relations", "in_force"),
+        row("JP", "FRJP-TRA", "trade_relations", "in_force"),
+        row("FR", "FRJP", "fta", "negotiating"),
+        row("JP", "FRJP", "fta", "negotiating"),
+    ]
+    partners = trade_partners(make_release(countries=countries, country_trade_agreements=view))
+
+    def rel(code):
+        return {p["code"]: (p["relation"], p["preferences"], p["agreements"]) for p in partners.get(code, [])}
+
+    assert rel("DE") == {
+        "FR": ("agreement", None, ["DEFR"]),
+        "HK": ("agreement", None, ["EUHK"]),
+        "KE": ("preferences", "grants", ["GSP"]),
+    }
+    assert rel("KE") == {
+        "DE": ("preferences", "receives", ["GSP"]),
+        "FR": ("preferences", "receives", ["GSP"]),
+        "JP": ("signed", None, ["JPKE"]),
+    }
+    assert "JP" not in rel("FR") and "FR" not in rel("JP")
+    assert [p["code"] for p in partners["DE"]] == ["FR", "HK", "KE"]  # by name
+    # Symmetric, apart from the direction of preferences.
+    flip = {"grants": "receives", "receives": "grants"}
+    for code, rows in partners.items():
+        for p in rows:
+            back = rel(p["code"])[code]
+            assert back == (p["relation"], flip.get(p["preferences"], p["preferences"]), p["agreements"])

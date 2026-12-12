@@ -203,6 +203,7 @@ def derive_countries(release: Release, similar: dict[str, list[dict]], alias_not
     by_iso3 = {c["iso3code"]: c for c in release.countries if c.get("iso3code")}
     border_rows = border_status_by_pair(release)
     trade = country_trade_agreements(release)
+    partners = trade_partners(release)
 
     memberships = defaultdict(list)
     for block in release.intblocks:
@@ -267,6 +268,9 @@ def derive_countries(release: Release, similar: dict[str, list[dict]], alias_not
                 # Trade agreements registry (contract 5.0); current coverage, blocs expanded.
                 "_trade_agreements": trade.get(code, {}).get("current", []),
                 "_former_trade_agreements": trade.get(code, {}).get("former", []),
+                # Countries that share a trade agreement or a preference scheme in force, or one
+                # signed and not yet in force (trade_partners).
+                "_trade_partners": partners.get(code, []),
                 "_source_path": _source_path_country(code),
             }
         )
@@ -428,6 +432,75 @@ def country_trade_agreements(release: Release) -> dict[str, dict[str, list[dict]
                 {**_agreement_row(agreements[p["agreement_id"]], blocks), "role": p.get("role"), "joined": p.get("joined"), "left": p.get("left")}
             )
     return {k: {"current": _sort_agreements(v["current"]), "former": _sort_agreements(v["former"])} for k, v in out.items()}
+
+
+# Agreement statuses that make a partner: in force, or signed and not yet in force. Earlier stages
+# (negotiating, proposed) are not an agreement between the parties; ended ones are not current.
+PARTNER_STATUSES = ("in_force", "signed")
+# Types that grant no trade preferences (internacia-db docs/ai-consumers.md): never a partner.
+NO_PREFERENCE_TYPES = ("investment", "trade_relations")
+# Pair kinds: a reciprocal agreement (both `party`), or a preference scheme the country grants to
+# the partner or receives from it (grantor and beneficiary; two grantors are not partners).
+_PAIR_KIND = {("party", "party"): "agreement", ("grantor", "beneficiary"): "grants", ("beneficiary", "grantor"): "receives"}
+
+
+def trade_partners(release: Release) -> dict[str, list[dict]]:
+    """Trading partners of each country, from the country_trade_agreements view (current coverage).
+
+    Two countries are partners under an agreement when both are covered by it, its status is in
+    force or signed, its type grants preferences (not investment or trade_relations), and their
+    roles pair up: both `party`, or one grantor and one beneficiary. Countries covered through the
+    same bloc (`via`) are on the same side, so never partners under that agreement (France and
+    Germany under the EU-Korea agreement). Each partner gets one relation, the first that holds:
+
+    - agreement: a reciprocal agreement in force;
+    - preferences: a preference scheme in force, which the country `grants`, `receives` or both;
+    - signed: an agreement or scheme signed and not yet in force.
+
+    `agreements` lists the agreements behind that relation. The relation is symmetric, apart from
+    the direction of preferences. Partners are sorted by name.
+    """
+    names = {c["code"]: c for c in release.countries}
+    by_agreement: dict[str, list[dict]] = defaultdict(list)
+    for row in release.country_trade_agreements:
+        if row.get("agreement_status") in PARTNER_STATUSES and row.get("agreement_type") not in NO_PREFERENCE_TYPES:
+            by_agreement[row["agreement_id"]].append(row)
+
+    # (country, partner) -> {(kind, status): {agreement IDs}}
+    pairs: dict[tuple[str, str], dict[tuple[str, str], set[str]]] = defaultdict(lambda: defaultdict(set))
+    for agreement_id, rows in by_agreement.items():
+        for x in rows:
+            for y in rows:
+                if x["country_code"] == y["country_code"] or (x.get("via") and x.get("via") == y.get("via")):
+                    continue
+                kind = _PAIR_KIND.get((x.get("role"), y.get("role")))
+                if kind:
+                    pairs[(x["country_code"], y["country_code"])][(kind, x["agreement_status"])].add(agreement_id)
+
+    out: dict[str, list[dict]] = defaultdict(list)
+    for (code, partner), found in pairs.items():
+        in_force_pref = {k: ids for (k, s), ids in found.items() if s == "in_force" and k != "agreement"}
+        if found.get(("agreement", "in_force")):
+            relation, direction, ids = "agreement", None, found[("agreement", "in_force")]
+        elif in_force_pref:
+            relation = "preferences"
+            direction = "both" if len(in_force_pref) > 1 else next(iter(in_force_pref))
+            ids = set().union(*in_force_pref.values())
+        else:
+            relation, direction = "signed", None
+            ids = set().union(*(v for (_, s), v in found.items() if s == "signed"))
+        p = names.get(partner, {})
+        out[code].append(
+            {
+                "code": partner,
+                "name": p.get("name"),
+                "flag_emoji": p.get("flag_emoji"),
+                "relation": relation,
+                "preferences": direction,
+                "agreements": sorted(ids),
+            }
+        )
+    return {k: sorted(v, key=lambda r: ((r["name"] or r["code"]).casefold(), r["code"])) for k, v in out.items()}
 
 
 def block_trade_agreements(release: Release) -> dict[str, dict]:

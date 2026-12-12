@@ -47,11 +47,14 @@ export function columns(opts: {
   title: string;
   unit?: string;
   labelEvery?: number;
+  // Index of the first labelled column (default 0): with a leading catch-all column, the labels
+  // can still fall on round years.
+  labelFrom?: number;
   selected?: string | null;
   width?: number;
   height?: number;
 }): string {
-  const { stacks, seriesNames, title, unit = '', labelEvery = 1, selected = null } = opts;
+  const { stacks, seriesNames, title, unit = '', labelEvery = 1, labelFrom = 0, selected = null } = opts;
   const W = opts.width ?? 720;
   const H = opts.height ?? 220;
   const pad = { top: 18, right: 8, bottom: 28, left: 40 };
@@ -88,7 +91,7 @@ export function columns(opts: {
         .join('');
       const parts = s.parts.filter((p) => p.value > 0).map((p) => `${seriesNames[p.series]} ${n(p.value)}`).join(', ');
       const label = `${s.label}: ${n(totals[i])}${unit}${seriesNames.length > 1 && parts ? ` (${parts})` : ''}`;
-      const axis = i % labelEvery === 0 ? `<text class="axis" x="${x + barW / 2}" y="${H - 10}" text-anchor="middle">${esc(s.label)}</text>` : '';
+      const axis = i >= labelFrom && (i - labelFrom) % labelEvery === 0 ? `<text class="axis" x="${x + barW / 2}" y="${H - 10}" text-anchor="middle">${esc(s.label)}</text>` : '';
       const value = i === peak && totals[i] > 0 ? `<text class="value" x="${x + barW / 2}" y="${y(totals[i]) - 5}" text-anchor="middle">${n(totals[i])}</text>` : '';
       const sel = selected !== null && s.key === selected ? ' selected' : '';
       labels.push(axis, value);

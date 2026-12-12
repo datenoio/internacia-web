@@ -26,6 +26,13 @@ import {
   AGREEMENT_KINDS,
   AGREEMENT_KIND_LABELS,
   COUNTRY_AGREEMENTS_NOTE,
+  PARTNERS_NOTE,
+  PARTNER_CLASS,
+  PARTNER_RELATIONS,
+  PARTNER_RELATION_LABELS,
+  partnerGroupKey,
+  partnerLabel,
+  partnerSummary,
   agreementKind,
   agreementStatusLabel,
   agreementTypeLabel,
@@ -107,11 +114,21 @@ const tradeSummary = c
     ? `${c.name} is a current party to ${num(trade.length)} ${trade.length === 1 ? 'agreement' : 'agreements'} in the registry, ${num(tradeInForce)} of them in force: ${kindSummary(trade, num)}${tradeVia > 0 ? `; ${num(tradeVia)} through a bloc that is a party` : ''}.`
     : `The trade agreements registry records no agreement that ${c.name} is a current party to.`
   : '';
+// Trading partners (SPEC §8, V12): countries that share an agreement in force or signed with this
+// one (derive.py trade_partners). The map colours them by relation; the table lists them all.
+const partners = c ? c._trade_partners : [];
+const partnersMap = c && partners.length > 0 && {
+  caption: `Countries and territories that share a trade agreement or a preference scheme with ${c.name}`,
+  entries: partners.map((p) => ({ code: p.code, name: p.name ?? p.code, cls: PARTNER_CLASS[p.relation], label: partnerLabel(p, c.name) })),
+  legend: PARTNER_RELATIONS.map((r) => [PARTNER_CLASS[r], PARTNER_RELATION_LABELS[r]] as [string, string]),
+  zoomIn: 'Zoom to the partners',
+};
 // In-page navigation, in page order: memberships first, reference sections after them.
 const toc = c
   ? [
       { id: 'memberships', label: 'Memberships', count: current.length },
       { id: 'trade', label: 'Trade agreements', count: trade.length },
+      ...(partners.length > 0 ? [{ id: 'partners', label: 'Trading partners', count: partners.length }] : []),
       ...(c._similar.length > 0 ? [{ id: 'similar', label: 'Similar countries' }] : []),
       { id: 'identifiers', label: 'Identifiers' },
       { id: 'geography', label: 'Geography' },
@@ -404,6 +421,48 @@ const toc = c
             </details>
           )}
         </section>
+
+        {partnersMap && (
+          <section class="card-section" aria-labelledby="partners">
+            <h2 id="partners">Trading partners</h2>
+            <p>{partnerSummary(partners, c.name, num)}</p>
+            <p class="muted small">{PARTNERS_NOTE}</p>
+            <MembershipMap custom={partnersMap} table="partners-table" />
+            <details>
+              <summary>{`All trading partners (${num(partners.length)})`}</summary>
+              <div class="table-wrap">
+                <table class="data" id="partners-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Partner</th>
+                      <th scope="col">Relation</th>
+                      <th scope="col">Agreements</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {partners.map((p) => (
+                      <tr data-member={p.code} data-relation={partnerGroupKey(p)}>
+                        <td>
+                          {p.flag_emoji && <span aria-hidden="true">{p.flag_emoji} </span>}
+                          <a href={countryPath(p.code)}>{p.name ?? p.code}</a>
+                        </td>
+                        <td>{partnerLabel(p, c.name)}</td>
+                        <td>
+                          {p.agreements.map((id, i) => (
+                            <>
+                              {i > 0 && ', '}
+                              <a href={agreementPath(id)}>{id}</a>
+                            </>
+                          ))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+        )}
 
         {c._similar.length > 0 && (
           <section class="card-section" aria-labelledby="similar">

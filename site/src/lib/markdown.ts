@@ -6,6 +6,7 @@ import {
   COUNTRY_AGREEMENTS_NOTE,
   COVERAGE_NOTE,
   INSTRUMENTS_NOTE,
+  PARTNERS_NOTE,
   PREFERENCE_SCHEME_NOTE,
   PROVISIONAL_NOTE,
   REGISTRY_SCOPE_NOTE,
@@ -17,6 +18,8 @@ import {
   instrumentKindLabel,
   instrumentStatusLabel,
   kindSummary,
+  partnerLabel,
+  partnerSummary,
   partyRoleLabel,
   showsRole,
 } from './agreements';
@@ -206,6 +209,12 @@ export function countryMarkdown(c: Country): string {
             c._former_trade_agreements.map((r) => [r.agreement_id, r.name, agreementTypeLabel(r.agreement_type), agreementStatusLabel(r.status), shownRole(r.role), r.left]),
             4,
           ),
+        )}\n`
+      : '',
+    c._trade_partners.length
+      ? `\n## Trading partners (${c._trade_partners.length})\n\n${partnerSummary(c._trade_partners, c.name, num)}\n\n${PARTNERS_NOTE}\n\n${table(
+          ['Code', 'Partner', 'Relation', 'Agreements'],
+          c._trade_partners.map((p) => [p.code, p.name ?? p.code, partnerLabel(p, c.name), p.agreements.join(', ')]),
         )}\n`
       : '',
     '\n## Most similar countries by shared current memberships\n',
