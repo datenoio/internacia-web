@@ -24,9 +24,18 @@ import { path } from '../lib/urls';
     const box = document.querySelector<HTMLElement>('[data-suggest]');
     if (box) {
       const base = box.dataset.base!;
-      const parts = decodeURIComponent(location.pathname.slice(base.length)).split('/').filter(Boolean);
+      const rest = location.pathname.slice(base.length);
+      let decoded = rest;
+      try {
+        decoded = decodeURIComponent(rest);
+      } catch {
+        // A malformed escape (%E0%A4) is matched as typed.
+      }
+      const parts = decoded.split('/').filter(Boolean);
+      // /api/v1/blocks/{ID}.json, /embed/blocks/{id}/ and /og/blocks/{id}.png name the same cards.
+      while (['api', 'v1', 'embed', 'og'].includes(parts[0])) parts.shift();
       const section = parts[0] === 'countries' ? 'c' : parts[0] === 'blocks' ? 'b' : parts[0] === 'agreements' ? 'a' : null;
-      const slug = (parts[1] ?? parts[0] ?? '').replace(/\.(md|json|html)$/, '');
+      const slug = (parts[1] ?? parts[0] ?? '').replace(/\.(md|json|html|png|csv)$/, '');
       if (slug) {
         loadIndex(box.dataset.index!).then((entries) => {
           const key = normalize(slug).replace(/ /g, '');

@@ -367,6 +367,21 @@ def _agreement_status_rank(status: str | None) -> int:
     return AGREEMENT_STATUS_ORDER.index(status) if status in AGREEMENT_STATUS_ORDER else len(AGREEMENT_STATUS_ORDER)
 
 
+def check_agreement_references(release: Release) -> None:
+    """Fail if a party row, an instrument or a country_trade_agreements row names an agreement that
+    is not in trade_agreements. Runs before anything looks agreements up by these IDs, so a broken
+    release stops with this message rather than a KeyError (country cards are derived first)."""
+    known = {a["id"] for a in release.trade_agreements}
+    for table, rows in (
+        ("trade_agreement_parties", release.trade_agreement_parties),
+        ("trade_agreement_instruments", release.trade_agreement_instruments),
+        ("country_trade_agreements", release.country_trade_agreements),
+    ):
+        unknown = {r["agreement_id"] for r in rows} - known
+        if unknown:
+            raise DeriveError(f"{table} reference unknown agreements: {sorted(unknown)[:5]}")
+
+
 def _source_path_agreement(agreement: dict) -> str:
     return f"data/trade_agreements/{agreement['id']}.yaml"
 
@@ -409,6 +424,7 @@ def country_trade_agreements(release: Release) -> dict[str, dict[str, list[dict]
     `role` (contract 5.1) is grantor or beneficiary on a preference scheme and party on every
     other agreement; the view's dates are the country's own where its party row has them.
     """
+    check_agreement_references(release)
     blocks = {b["id"]: b for b in release.intblocks}
     agreements = {a["id"]: a for a in release.trade_agreements}
     out: dict[str, dict[str, list[dict]]] = defaultdict(lambda: {"current": [], "former": []})
@@ -506,6 +522,7 @@ def trade_partners(release: Release) -> dict[str, list[dict]]:
 def block_trade_agreements(release: Release) -> dict[str, dict]:
     """For each intblock: the registry record linked to it (`intblock_id`) and the agreements it
     is a party to as a bloc (the EU, EAEU). Contract 5.0."""
+    check_agreement_references(release)
     blocks = {b["id"]: b for b in release.intblocks}
     agreements = {a["id"]: a for a in release.trade_agreements}
     linked: dict[str, dict] = {}
@@ -534,6 +551,7 @@ def derive_agreements(release: Release, alias_notes: dict) -> list[dict]:
     trade_agreement_instruments rows (protocols, supplements, joint committee decisions); `_parent`
     and `_children` link a preference sub-scheme and its scheme (`parent`).
     """
+    check_agreement_references(release)
     blocks = {b["id"]: b for b in release.intblocks}
     countries = {c["code"]: c for c in release.countries}
     agreements = {a["id"]: a for a in release.trade_agreements}
@@ -628,12 +646,6 @@ def derive_agreements(release: Release, alias_notes: dict) -> list[dict]:
                 "_source_path": _source_path_agreement(a),
             }
         )
-    unknown = {p["agreement_id"] for p in release.trade_agreement_parties} - set(agreements)
-    if unknown:
-        raise DeriveError(f"trade_agreement_parties reference unknown agreements: {sorted(unknown)[:5]}")
-    unknown = {r["agreement_id"] for r in release.trade_agreement_instruments} - set(agreements)
-    if unknown:
-        raise DeriveError(f"trade_agreement_instruments reference unknown agreements: {sorted(unknown)[:5]}")
     return out
 
 
