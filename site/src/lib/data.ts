@@ -525,4 +525,15 @@ export const areaByName = once(() => new Map(geography().map((a) => [`${a.kind}:
 export const countryByCode = once(() => new Map(countries().map((c) => [c.code, c])));
 export const blockById = once(() => new Map(blocks().map((b) => [b.id, b])));
 export const agreementById = once(() => new Map(agreements().map((a) => [a.id, a])));
+// Current membership edges of countries and territories: [block_id, country_code, status, joined,
+// role], in intblock order. /api/v1/memberships.json and the map explorer's edges.json.
+export const currentEdges = once(() => {
+  const rows: [string, string, string, string | null, string | null][] = [];
+  for (const b of blocks()) {
+    for (const r of b._roster) {
+      if (r.current && (r.type === 'country' || r.type === 'territory')) rows.push([b.id, r.id, r.status, r.joined, r.role]);
+    }
+  }
+  return rows;
+});
 export const blocktypeById = once(() => new Map(blocktypes().map((t) => [t.id, t])));

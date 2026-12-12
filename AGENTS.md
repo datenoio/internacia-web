@@ -157,6 +157,10 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
 - `includes[].role` is set only on pipelines and corridors: the "Route role" column appears only when
   a row has one. The roster CSV and `/api/v1/memberships.json` append `role` as the last column, so
   earlier column positions stay.
+- Membership edges: `currentEdges()` (`lib/data.ts`) feeds `/api/v1/memberships.json` (bulk,
+  ≤ 500 KB gzip) and `/explore/map/edges.json` (intblock ID to codes, ≤ 80 KB gzip), which the map
+  explorer's count mode reads. Never point a page at the bulk file. `check_site.py` holds both
+  budgets and compares both files with the `current_memberships` view.
 - `institutional_design`: an absent object or subfield means unknown, never "none"; `none` inside
   `independent_organs` or `enforcement` is a value. `veto_holders` are alpha-2 codes.
 - Card border facts come from the `border_status` table (note, dates, sources): `derive.py`
