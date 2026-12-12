@@ -38,7 +38,7 @@ Needs Python 3.11+, Node.js 22.23.4+ and git. From the repository root:
 python -m venv .venv && .venv/bin/pip install -r pipeline/requirements-dev.txt
 .venv/bin/python pipeline/fetch.py        # download and verify the pinned release
 .venv/bin/python pipeline/build_data.py   # write site/src/generated/
-(cd site && npm ci && npm run build)      # static site in site/dist/
+(cd site && npm ci && npm run check && npm run build)   # types, then the static site in site/dist/
 .venv/bin/python pipeline/check_site.py   # check the built site against the data
 (cd site && npx playwright install chromium && npm run audit)   # axe + Lighthouse
 ```

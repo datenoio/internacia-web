@@ -29,7 +29,7 @@ interface Wired {
 }
 const wired = new WeakMap<HTMLElement, Wired>();
 
-const cssEscape = (s: string) => (window.CSS?.escape ? CSS.escape(s) : s.replace(/["\\]/g, '\\$&'));
+const cssEscape = (s: string) => (typeof window.CSS?.escape === 'function' ? CSS.escape(s) : s.replace(/["\\]/g, '\\$&'));
 
 // The browser twin of lib/worldmap.ts `viewFor`, from the data-box of each record in the SVG.
 function viewOf(svg: SVGSVGElement, codes: string[]): string | null {

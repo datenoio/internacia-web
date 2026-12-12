@@ -82,12 +82,16 @@ ${sub.map((l, i) => `<text x="64" y="${subTop + i * 38}" font-family="Inter" fon
 </svg>`;
 }
 
-async function png(svg: string): Promise<Uint8Array> {
+// A copy in a fresh ArrayBuffer: Response accepts Uint8Array<ArrayBuffer>, not a Buffer's view of
+// a possibly shared one.
+type PNG = Uint8Array<ArrayBuffer>;
+
+async function png(svg: string): Promise<PNG> {
   const raw = new Resvg(svg, { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'Inter' } }).render().asPng();
   return new Uint8Array(await sharp(raw).png({ palette: true, colours: 16, effort: 4, compressionLevel: 9 }).toBuffer());
 }
 
-export function blockImage(b: Block): Promise<Uint8Array> {
+export function blockImage(b: Block): Promise<PNG> {
   const fills: Record<string, string> = {};
   for (const r of b._roster) {
     if (r.link !== 'country') continue;
@@ -102,12 +106,12 @@ export function blockImage(b: Block): Promise<Uint8Array> {
   return png(render({ title: b._acronym ? `${b.name} (${b._acronym})` : b.name, subtitle, fills }));
 }
 
-export function countryImage(c: Country): Promise<Uint8Array> {
+export function countryImage(c: Country): Promise<PNG> {
   const subtitle = `${enumLabel('entity_type', c.entity_type)} · ${c.code} / ${c.iso3code} · ${num(c._current_member_count)} current memberships`;
   return png(render({ title: c.name, subtitle, fills: { [c.code]: COLORS.member } }));
 }
 
-export function defaultImage(countries: Country[]): Promise<Uint8Array> {
+export function defaultImage(countries: Country[]): Promise<PNG> {
   const fills = Object.fromEntries(countries.map((c) => [c.code, '#86b6ef']));
   return png(
     render({

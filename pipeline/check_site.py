@@ -24,7 +24,9 @@ Runs after `astro build`. Fails (exit 1) when any check fails:
 - structured data   JSON-LD parses and has the expected @type on cards
 - guardrails        entity JSON adds only `_`-prefixed fields to internacia-db export fields
 - social images     every card names an og:image that exists and is a 1200×630 PNG
-- search index      Pagefind indexed the cards and left out alias, search and 404 pages
+- search index      Pagefind indexed the cards and left out alias, search and 404 pages; the
+                    entity finder index (api/v1/search-index.json) stays within
+                    SEARCH_INDEX_GZIP_MAX (SPEC §6.12, §7.4)
 - embeds            a widget exists exactly for the cards that offer one, carries the card's facts,
                     is not indexed and links back to its card
 """
@@ -61,6 +63,10 @@ SAMPLE_SIZE = 50
 # Lighthouse's simulated 4G (about 5.6 ms per KB): 290 KB made a performance score of 0.94-0.96
 # against the 0.95 gate (v5.1.0), 150 KB scores 1 (SPEC §10.4).
 INDEX_HTML_GZIP_MAX = 180_000
+
+# The entity finder loads its whole index on the first keystroke in the header (SPEC §6.12): its
+# budget is 300 KB gzip (SPEC §7.4). v5.3.0 is at 298 KB, so a data bump can cross it.
+SEARCH_INDEX_GZIP_MAX = 300_000
 
 HREF = re.compile(r'(?:href|src)="([^"#?]+)')
 ROW = re.compile(r"<tr\b([^>]*)>")
@@ -601,6 +607,13 @@ def run(dist: Path, generated: Path, lock_path: Path, cache_root: Path) -> Repor
         for rel in ("404.html", "search/index.html"):
             if "data-pagefind-body" in (dist / rel).read_text(encoding="utf-8"):
                 problems.append(f"{rel} is indexed")
+    finder = dist / "api" / "v1" / "search-index.json"
+    if not finder.is_file():
+        problems.append("api/v1/search-index.json missing")
+    else:
+        size = len(gzip.compress(finder.read_bytes(), 6))
+        if size > SEARCH_INDEX_GZIP_MAX:
+            problems.append(f"api/v1/search-index.json: {size:,} bytes gzip > {SEARCH_INDEX_GZIP_MAX:,} (entity finder budget)")
     report.check("search index", problems)
 
     # Embeds: one widget per card that offers one, with the same facts as the card

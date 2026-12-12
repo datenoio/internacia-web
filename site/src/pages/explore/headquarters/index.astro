@@ -120,7 +120,7 @@ const top = clusters.slice(0, 5);
     // Fill the panel from the city's table row: organizations grouped by their first block type.
     function open(id: string, focus: boolean) {
       const row = document.getElementById(id);
-      if (!row) return;
+      if (!(row instanceof HTMLTableRowElement)) return;
       const [city, country, count] = Array.from(row.cells).map((c) => c.innerHTML);
       const groups = new Map<string, string[]>();
       row.cells[3].querySelectorAll<HTMLAnchorElement>('a[data-type]').forEach((a) => {

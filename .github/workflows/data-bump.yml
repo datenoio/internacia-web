@@ -12,6 +12,11 @@ name: Data bump
 # Pull requests opened with GITHUB_TOKEN do not start other workflows, so the Site workflow does
 # not run on them by itself; this workflow already built and checked the site, and closing and
 # reopening the pull request starts the Site workflow if a fresh run is wanted.
+#
+# It also runs the axe and Lighthouse audit, which the Site workflow would otherwise run only on
+# main, where a failure blocks the deploy: new data changes row heights of the chunked tables
+# (axe target-size) and the size of the largest pages (Lighthouse). A failed audit still opens the
+# pull request, as a draft that says so, and then fails this workflow.
 
 on:
   schedule:
@@ -114,6 +119,29 @@ jobs:
           (cd site && npm ci && npm run build)
           python pipeline/check_site.py
 
+      - name: Install Chromium for the audit
+        if: steps.update.outputs.tag != ''
+        working-directory: site
+        run: npx playwright install --with-deps chromium
+
+      - name: Audit accessibility and performance (axe, Lighthouse)
+        id: audit
+        if: steps.update.outputs.tag != ''
+        continue-on-error: true
+        working-directory: site
+        run: npm run audit
+
+      - name: Note the failed audit in the pull request
+        if: steps.update.outputs.tag != '' && steps.audit.outcome == 'failure'
+        run: |
+          {
+            echo
+            echo '> [!WARNING]'
+            echo '> The axe/Lighthouse audit failed on this release (`npm run audit` in `site/`; see the'
+            echo "> [Data bump run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID))."
+            echo '> Fix it on this branch before merging: on main the same failure blocks the deploy.'
+          } >> "$RUNNER_TEMP/summary.md"
+
       - name: Open pull request
         if: steps.update.outputs.tag != ''
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
@@ -124,3 +152,10 @@ jobs:
           title: Move to internacia-db ${{ steps.update.outputs.tag }}
           body-path: ${{ runner.temp }}/summary.md
           delete-branch: true
+          draft: ${{ steps.audit.outcome == 'failure' }}
+
+      - name: Fail on the failed audit
+        if: steps.update.outputs.tag != '' && steps.audit.outcome == 'failure'
+        run: |
+          echo "::error::the axe/Lighthouse audit failed; the pull request is a draft"
+          exit 1

@@ -66,6 +66,11 @@ jobs:
         working-directory: site
         run: npm ci
 
+      # astro build strips types without checking them; this checks .ts and .astro files.
+      - name: Check types
+        working-directory: site
+        run: npm run check
+
       - name: Build site
         working-directory: site
         run: npm run build
