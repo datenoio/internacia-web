@@ -14,7 +14,7 @@
     "audit": "node scripts/audit.mjs"
   },
   "dependencies": {
-    "astro": "7.4.13",
+    "astro": "7.4.14",
     "d3-geo": "3.1.2",
     "marked": "18.2.1",
     "topojson-client": "3.1.0",
