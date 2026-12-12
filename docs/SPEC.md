@@ -673,7 +673,7 @@ Formal intergovernmental organization, regional scope. Founded 1967. Headquarter
 | `types.json`, `types/{key}.json` | Block types with counts and member intblock IDs | — |
 | `topics.json`, `topics/{key}.json` | Topics with counts and intblock IDs | — |
 | `geography/{slug}.json` | Countries and intblocks of an area | — |
-| `memberships.json` | All current membership edges `[block_id, country_code, status, joined]` as arrays | 300 KB |
+| `memberships.json` | All current membership edges of countries and territories `[block_id, country_code, status, joined, role]` as arrays (72,806 in v5.3.0: 378 KB) | 500 KB |
 | `stats.json` | Figures behind the Statistics page | 20 KB |
 | `search-index.json` | Entity finder index | 300 KB |
 | `aliases.json` | Retired and renamed IDs with targets | 2 KB |
@@ -1000,14 +1000,14 @@ The build fails when any of these checks fails.
 |-------|------|
 | Integrity | [§4.3](#43-verification) checks pass |
 | Count parity | Country cards = rows in `countries` (256 in v5.3.0); intblock cards = rows in `intblocks` (1,775); trade agreement cards = rows in `trade_agreements` (5,309); type pages = 83; topic pages = distinct topic keys |
-| Roster parity | For every intblock, the number of current members on the card = rows in `current_memberships` for it |
+| Roster parity | For every intblock, the number of current members on the card = rows in `current_memberships` for it; the edges of `memberships.json` and `/explore/map/edges.json` = the view's country and territory rows |
 | Twin parity | For a sample of 50 entities (and all featured ones), HTML, Markdown and JSON carry the same codes, names, statuses and dates; for every entity, route roles (HTML, Markdown, JSON, CSV) and border status (HTML, Markdown, JSON) agree |
 | Trade agreements | For every agreement, the parties in HTML, Markdown and JSON = its `party` rows in `trade_agreement_parties`, their grantor and beneficiary roles = the table's `role`, and its instruments = its rows in `trade_agreement_instruments` (contract 5.1); its coverage map (V11) = the view's countries and the former country parties on the base map; for every country, its trade agreements (with `via`) in HTML and JSON, and their IDs in Markdown, = its rows in `country_trade_agreements`, with the view's `role` in JSON and in the HTML kind filter; its trading partners (V12) are the same in HTML, Markdown, JSON and on the map, each through agreements that cover both countries, and the relation holds both ways; `/explore/agreements/` (V13) lists every agreement with a signing date once |
 | JSON validity | Every `/api/v1/` file validates against its schema in `/api/v1/schemas/` and against `openapi.json` |
 | Links | No broken internal links (lychee, offline mode); external links checked weekly, not on every build |
 | Redirects | Every non-disambiguated alias has a redirect page that points to an existing page in its target section (a `moved` intblock ID: an agreement card) |
 | Accessibility | axe-core finds no serious or critical issues on the sample pages |
-| Performance | Lighthouse CI meets [§10.4](#104-performance-budgets) on sample pages; the trade agreements index HTML and the entity finder index (`search-index.json`, §7.4) stay within their gzip budgets |
+| Performance | Lighthouse CI meets [§10.4](#104-performance-budgets) on sample pages; the trade agreements index HTML, the entity finder index (`search-index.json`, §7.4) and the membership edges (`memberships.json`, `/explore/map/edges.json`) stay within their gzip budgets |
 | Types | `astro check` finds no type errors in `.ts` and `.astro` files |
 | Structured data | JSON-LD on sample pages parses and matches the expected types |
 | Guardrails | No page or JSON contains fields that internacia-db does not export, except `_`-prefixed derived fields |
@@ -1063,8 +1063,12 @@ pull requests opened by `data-bump.yml` with `GITHUB_TOKEN` do not start the Sit
 the bump workflow builds, checks and (since 2026-12) audits the site itself.
 
 Decisions taken in M2b: the map explorer combines V1 and V2 (`/explore/map/?id=` and
-`?mode=count&type=&scope=`); count mode uses `/api/v1/memberships.json` (every current edge,
-260 KB gzip). The compare map (V6) colours countries by how many of the selected intblocks they
+`?mode=count&type=&scope=`); count mode used `/api/v1/memberships.json` (every current edge,
+260 KB gzip). Since 2026-12 it reads `/explore/map/edges.json`, the same edges as intblock ID to
+member codes without status, date or role (51 KB gzip with v5.3.0, budget 80 KB, against 378 KB
+for the bulk file, whose budget rose from 300 KB to 500 KB). Like `/agreements/facets.json`, the
+file is not part of the API, and `check_site.py` compares both files with the
+`current_memberships` view. The compare map (V6) colours countries by how many of the selected intblocks they
 belong to, not by combination, because combinations outnumber distinguishable colours; the UpSet
 chart and the table give the combinations (extended after M3c, see below). The headquarters map (V5) and the hierarchy (V8) are
 rendered at build time and work without JavaScript; the hierarchy places each link next to, not

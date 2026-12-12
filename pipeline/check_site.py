@@ -5,7 +5,10 @@ Runs after `astro build`. Fails (exit 1) when any check fails:
 
 - count parity      one HTML card, Markdown twin and JSON twin per country, intblock and trade
                     agreement
-- roster parity     current members on each intblock card = rows in current_memberships
+- roster parity     current members on each intblock card = rows in current_memberships; the
+                    edges of api/v1/memberships.json and of the map explorer's
+                    explore/map/edges.json = the view's country and territory rows, each file
+                    within its gzip budget (MEMBERSHIPS_GZIP_MAX, EDGES_GZIP_MAX; SPEC §7.4)
 - twin parity       HTML, Markdown and JSON carry the same current members / memberships
 - trade agreements  agreement parties and every country's trade agreements match the release's
                     trade_agreement_parties table and country_trade_agreements view in every form;
@@ -67,6 +70,11 @@ INDEX_HTML_GZIP_MAX = 180_000
 # The entity finder loads its whole index on the first keystroke in the header (SPEC §6.12): its
 # budget is 300 KB gzip (SPEC §7.4). v5.3.0 is at 298 KB, so a data bump can cross it.
 SEARCH_INDEX_GZIP_MAX = 300_000
+# The bulk membership edges (SPEC §7.4): 378 KB with v5.3.0 (72,806 edges, half of them dated),
+# so the budget leaves room for a few releases of growth. The map explorer's count mode reads the
+# much smaller explore/map/edges.json (block to codes only), so no page waits for the bulk file.
+MEMBERSHIPS_GZIP_MAX = 500_000
+EDGES_GZIP_MAX = 80_000
 
 HREF = re.compile(r'(?:href|src)="([^"#?]+)')
 ROW = re.compile(r"<tr\b([^>]*)>")
@@ -211,7 +219,22 @@ def run(dist: Path, generated: Path, lock_path: Path, cache_root: Path) -> Repor
     db = cache_root / lock.tag / "assets" / "internacia.duckdb"
     with duckdb.connect(str(db), read_only=True) as con:
         view = dict(con.execute("SELECT intblock_id, count(*) FROM current_memberships GROUP BY 1").fetchall())
+        edges = set(con.execute("SELECT intblock_id, country_code FROM current_memberships WHERE include_type IN ('country', 'territory')").fetchall())
     problems = []
+    for name, limit, read in (
+        ("api/v1/memberships.json", MEMBERSHIPS_GZIP_MAX, lambda doc: [(r[0], r[1]) for r in doc["data"]]),
+        ("explore/map/edges.json", EDGES_GZIP_MAX, lambda doc: [(b, c) for b, codes in doc["data"].items() for c in codes]),
+    ):
+        raw = (dist / name).read_bytes()
+        doc = json.loads(raw)
+        listed = read(doc)
+        version = doc.get("meta", doc).get("data_version")
+        if version != lock.version or len(listed) != len(set(listed)) or set(listed) != edges:
+            odd = ", ".join("/".join(e) for e in sorted(set(listed) ^ edges)[:3])
+            problems.append(f"{name}: {len(listed)} edges, the view has {len(edges)} ({odd or 'repeated edges or data_version'})")
+        size = len(gzip.compress(raw, 6))
+        if size > limit:
+            problems.append(f"{name}: {size:,} bytes gzip > {limit:,}")
     for b in blocks:
         expected = view.get(b["id"], 0)
         doc = json.loads((dist / f"api/v1/blocks/{b['id']}.json").read_text(encoding="utf-8"))
