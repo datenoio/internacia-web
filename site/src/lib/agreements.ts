@@ -1,7 +1,7 @@
 // Trade agreements registry (contract 5.0): wording and facts shared by the HTML cards and their
 // Markdown twins, so both say the same. The registry is reference data: parties, status, dates
 // and catalogue IDs. It has no trade values, tariff lines or depth scores, and the site adds none.
-import type { Agreement, AgreementRow, Provenance } from './data';
+import type { Agreement, AgreementRow, Provenance, TradePartner } from './data';
 import { enumLabel } from './format';
 
 export const REGISTRY_SCOPE_NOTE =
@@ -198,3 +198,69 @@ export function agreementFacetValues(a: Agreement): Record<AgreementFacet, strin
     verification: [a.verification ?? NO_VALUE],
   };
 }
+
+// Trading partners of a country (derive.py trade_partners): the card's map and list and the
+// Markdown twin. Classes are the map's three colour slots; the order is the relation's priority.
+export const PARTNERS_NOTE =
+  'Partners are countries and territories covered by the same agreement with this one, in force or signed, from the registry\'s current coverage. Investment treaties and trade relations agreements grant no preferences and are left out; under a preference scheme only a grantor and a beneficiary are partners; countries covered through the same bloc are on the same side. Each partner is shown once, by the first that holds: a reciprocal agreement in force, a preference scheme in force, an agreement signed and not yet in force.';
+export const PARTNER_RELATIONS = ['agreement', 'preferences', 'signed'] as const;
+export const PARTNER_RELATION_LABELS: Record<TradePartner['relation'], string> = {
+  agreement: 'Trade agreement in force',
+  preferences: 'One-way preferences in force',
+  signed: 'Signed, not yet in force',
+};
+export const PARTNER_CLASS: Record<TradePartner['relation'], string> = { agreement: 'g-m', preferences: 'g-p', signed: 'g-o' };
+// The table's data-relation: preferences split by direction, as the tooltip names them.
+export const partnerGroupKey = (p: TradePartner): string => (p.relation === 'preferences' ? `preferences-${p.preferences}` : p.relation);
+// The tooltip's value: the relation, with the direction of preferences.
+export function partnerLabel(p: TradePartner, country: string): string {
+  if (p.relation !== 'preferences') return PARTNER_RELATION_LABELS[p.relation];
+  return p.preferences === 'grants'
+    ? `Preferences from ${country}`
+    : p.preferences === 'receives'
+      ? `Grants preferences to ${country}`
+      : 'Preferences both ways';
+}
+export const partnerSummary = (partners: TradePartner[], country: string, num: (n: number) => string): string => {
+  if (!partners.length) return `No trading partners are recorded for ${country}.`;
+  const count = (r: TradePartner['relation']) => partners.filter((p) => p.relation === r).length;
+  const parts = [
+    count('agreement') && `${num(count('agreement'))} through a trade agreement in force`,
+    count('preferences') && `${num(count('preferences'))} through one-way preferences in force`,
+    count('signed') && `${num(count('signed'))} through an agreement signed and not yet in force`,
+  ].filter(Boolean) as string[];
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+  return `${num(partners.length)} ${partners.length === 1 ? 'country or territory shares' : 'countries and territories share'} an agreement with ${country}: ${list}.`;
+};
+
+// Coverage map of an agreement card: the countries covered now (the country_trade_agreements view,
+// a bloc party expanded to its members) by role, and former country parties hatched. On a
+// preference scheme the classes are grantor and beneficiary, elsewhere a direct party and a party
+// through a bloc.
+export interface CoverageEntry {
+  code: string;
+  name: string;
+  cls: 'g-m' | 'g-p' | 'g-f';
+  label: string;
+}
+export function coverageEntries(a: Agreement, blockName: (id: string) => string | undefined): CoverageEntry[] {
+  const scheme = a._countries.some((c) => showsRole(c.role));
+  const out = new Map<string, CoverageEntry>();
+  for (const c of a._countries) {
+    const via = c.via ? `, through ${blockName(c.via) ?? c.via}` : '';
+    const grantor = c.role === 'grantor';
+    const cls = scheme ? (grantor ? 'g-m' : 'g-p') : c.via ? 'g-p' : 'g-m';
+    const label = scheme ? `${partyRoleLabel(c.role)}${via}` : c.via ? `Party${via}` : 'Party';
+    // A country covered twice (directly and through a bloc) keeps the direct row, then the grantor.
+    const prev = out.get(c.code);
+    if (!prev || (prev.cls === 'g-p' && cls === 'g-m')) out.set(c.code, { code: c.code, name: c.name ?? c.code, cls, label });
+  }
+  for (const p of a._parties) {
+    if (p.status !== 'party' && p.link === 'country' && !out.has(p.id)) {
+      out.set(p.id, { code: p.id, name: p.name ?? p.id, cls: 'g-f', label: scheme && showsRole(p.role) ? `Former ${partyRoleLabel(p.role).toLowerCase()}` : 'Former party' });
+    }
+  }
+  return [...out.values()];
+}
+export const COVERAGE_LEGEND = (scheme: boolean): Record<CoverageEntry['cls'], string> =>
+  scheme ? { 'g-m': 'Grantor', 'g-p': 'Beneficiary', 'g-f': 'Former party' } : { 'g-m': 'Party', 'g-p': 'Party through a bloc', 'g-f': 'Former party' };

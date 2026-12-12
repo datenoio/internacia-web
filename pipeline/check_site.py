@@ -13,7 +13,11 @@ Runs after `astro build`. Fails (exit 1) when any check fails:
                     matches (agreements/facets.json) are the view's; the index HTML stays within
                     INDEX_HTML_GZIP_MAX (Lighthouse, SPEC §10.4); grantor and
                     beneficiary roles and the instruments of each agreement (contract 5.1) match
-                    the tables in HTML, Markdown and JSON
+                    the tables in HTML, Markdown and JSON; the coverage map of each agreement card
+                    shows the countries covered and the former country parties; each country's
+                    trading partners are the same in HTML, Markdown, JSON and on its map, come
+                    from agreements that cover both countries, and hold both ways; the agreements
+                    by year explorer has each agreement with a signing date once
 - JSON validity     every API file parses, carries meta.data_version and matches its JSON Schema
 - internal links    every site-internal href/src points to a built file
 - redirects         every alias page points to an existing card (moved IDs: an agreement card)
@@ -65,6 +69,8 @@ ATTR = re.compile(r'data-([a-z]+)="([^"]*)"')
 LD = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
 REFRESH = re.compile(r'http-equiv="refresh" content="0; url=([^"]+)"')
 MAP_DATA = re.compile(r'<script type="application/json" data-map-data>(.*?)</script>', re.S)
+MAP_TABLE = re.compile(r'data-link-table="([^"]+)"')
+MAP_CODE = re.compile(r'data-code="([A-Z]+)"')
 CANONICAL = re.compile(r'<link rel="canonical" href="([^"]+)"')
 LIST_BLOCK = re.compile(r'<li data-block="([^"]+)"')
 BORDER_ITEM = re.compile(r'<li data-border="([A-Z]{3})"(?: data-status="([^"]*)")?')
@@ -262,6 +268,8 @@ def run(dist: Path, generated: Path, lock_path: Path, cache_root: Path) -> Repor
         instruments_of.setdefault(agreement_id, set()).add(instrument_id)
     covered_of: dict[str, set[tuple[str, str]]] = {}
     countries_of: dict[str, set[str]] = {}
+    relation: dict[tuple[str, str], tuple] = {}
+    map_codes = set(MAP_CODE.findall((dist / "assets/world.svg").read_text(encoding="utf-8")))
     view_role: dict[tuple[str, str], str | None] = {}
     for code, agreement_id, via, role in view_rows:
         covered_of.setdefault(code, set()).add((agreement_id, via))
@@ -298,8 +306,8 @@ def run(dist: Path, generated: Path, lock_path: Path, cache_root: Path) -> Repor
         html = (dist / f"agreements/{slug}/index.html").read_text(encoding="utf-8")
         md = (dist / f"agreements/{slug}.md").read_text(encoding="utf-8")
         j = {p["id"] for p in doc["data"]["_parties"] if p["status"] == "party"}
-        party_cells = [r for r in table_rows(html, "parties-table") if "party" in r]
-        h = {r["party"] for r in party_cells}
+        party_cells = [r for r in table_rows(html, "parties-table") if "member" in r]
+        h = {r["member"] for r in party_cells}
         m = md_section_ids(md, "Parties (")
         if not (j == h == m == expected):
             problems.append(f"agreement {aid}: parties differ (table {len(expected)}, JSON {len(j)}, HTML {len(h)}, Markdown {len(m)})")
@@ -307,7 +315,7 @@ def run(dist: Path, generated: Path, lock_path: Path, cache_root: Path) -> Repor
             problems.append(f"agreement {aid}: _party_count {doc['data']['_party_count']}, table has {len(expected)}")
         roles = roles_of.get(aid, set())
         j = {(p["id"], p["role"]) for p in doc["data"]["_parties"] if p["status"] == "party" and p.get("role") in ("grantor", "beneficiary")}
-        h = {(r["party"], r.get("role", "")) for r in party_cells if r.get("role") in ("grantor", "beneficiary")}
+        h = {(r["member"], r.get("role", "")) for r in party_cells if r.get("role") in ("grantor", "beneficiary")}
         header, rows = md_table(md, "Parties (")
         m = set()
         if "Role" in header:
@@ -315,6 +323,17 @@ def run(dist: Path, generated: Path, lock_path: Path, cache_root: Path) -> Repor
             m = {(r[ci], r[ri].lower()) for r in rows if r[ri].lower() in ("grantor", "beneficiary")}
         if not (j == h == m == roles):
             problems.append(f"agreement {aid}: party roles differ (table {len(roles)}, JSON {len(j)}, HTML {len(h)}, Markdown {len(m)})")
+        # Coverage map (SPEC §8, V11): the countries covered now and the former country parties that
+        # the base map has, linked to the table it shows.
+        former_countries = {p["id"] for p in doc["data"]["_parties"] if p["status"] != "party" and p.get("link") == "country"}
+        expected_map = (countries_of.get(aid, set()) | former_countries) & map_codes
+        found = MAP_DATA.search(html)
+        shown = set(json.loads(found.group(1))) if found else set()
+        linked = MAP_TABLE.search(html)
+        table_id = "covered-table" if 'id="covered-table"' in html else "parties-table"
+        if shown != expected_map or (found and (not linked or linked.group(1) != table_id)):
+            odd = ", ".join(sorted(shown ^ expected_map)[:3])
+            problems.append(f"agreement {aid}: coverage map differs from the countries covered ({odd or 'no difference'}; linked to {linked.group(1) if linked else None})")
         expected_instruments = instruments_of.get(aid, set())
         j = {i["instrument_id"] for i in doc["data"].get("_instruments", [])}
         h = {r["instrument"] for r in table_rows(html, "instruments-table") if "instrument" in r} if expected_instruments or 'id="instruments-table"' in html else set()
@@ -341,6 +360,36 @@ def run(dist: Path, generated: Path, lock_path: Path, cache_root: Path) -> Repor
         ]
         if wrong:
             problems.append(f"country {code}: trade agreement roles differ from the view ({', '.join(sorted(set(wrong))[:3])})")
+        # Trading partners (SPEC §8, V12): the same partners in every form and on the map; each
+        # agreement behind a partner covers both countries in the view.
+        html = (dist / f"countries/{code.lower()}/index.html").read_text(encoding="utf-8")
+        partners = doc["data"]["_trade_partners"]
+        j = {p["code"] for p in partners}
+        h = {r["member"] for r in table_rows(html, "partners-table") if "member" in r}
+        m = md_section_ids((dist / f"countries/{code.lower()}.md").read_text(encoding="utf-8"), "Trading partners (")
+        at = html.find('data-link-table="partners-table"')
+        found = MAP_DATA.search(html, at) if at >= 0 else None
+        shown = set(json.loads(found.group(1))) if found else set()
+        if not (j == h == m) or shown != j & map_codes:
+            problems.append(f"country {code}: trading partners differ (JSON {len(j)}, HTML {len(h)}, Markdown {len(m)}, map {len(shown)})")
+        mine = {a for a, _ in expected}
+        for p in partners:
+            relation[(code, p["code"])] = (p["relation"], p["preferences"], tuple(p["agreements"]))
+            theirs = {a for a, _ in covered_of.get(p["code"], set())}
+            if not p["agreements"] or not set(p["agreements"]) <= mine & theirs:
+                problems.append(f"country {code}: partner {p['code']} through agreements that do not cover both")
+    # Agreements by year (SPEC §8, V13): every agreement with a signing date, once.
+    page = (dist / "explore/agreements/index.html").read_text(encoding="utf-8")
+    found = re.search(r'<script type="application/json" data-agreements>(.*?)</script>', page, re.S)
+    listed = Counter(r[0] for r in json.loads(found.group(1))["rows"]) if found else Counter()
+    dated = {a["id"] for a in agreements if re.match(r"\d{4}", a.get("signed") or "")}
+    if set(listed) != dated or any(n != 1 for n in listed.values()):
+        odd = ", ".join(sorted(set(listed) ^ dated)[:3])
+        problems.append(f"explore/agreements: {sum(listed.values())} rows for {len(dated)} agreements with a signing date ({odd or 'repeated rows'})")
+    flip = {"grants": "receives", "receives": "grants"}
+    for (a, b), (rel, pref, ids) in relation.items():
+        if relation.get((b, a)) != (rel, flip.get(pref, pref), ids):
+            problems.append(f"trading partners {a}–{b}: the relation is not the same both ways")
     report.check("trade agreements", problems)
 
     # Contract 4.1 facts in every form: route roles (pipelines, corridors) and border status

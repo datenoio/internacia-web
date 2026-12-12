@@ -293,6 +293,24 @@ const country: Schema = {
     _alias_notes: { type: 'array', items: aliasNote },
     _trade_agreements: { type: 'array', items: countryAgreement, description: 'Trade agreements the country is a current party to (country_trade_agreements view), whatever their status.' },
     _former_trade_agreements: { type: 'array', items: formerCountryAgreement },
+    _trade_partners: {
+      type: 'array',
+      description:
+        'Countries that share an agreement with this one in the country_trade_agreements view (current coverage): its status is in_force or signed, its type is not investment or trade_relations, and the roles pair up (both party, or grantor and beneficiary); countries covered through the same bloc (via) are not partners under it. relation is the first that holds: agreement (a reciprocal agreement in force), preferences (a preference scheme in force) or signed (signed, not yet in force).',
+      items: {
+        type: 'object',
+        required: ['code', 'name', 'relation', 'preferences', 'agreements'],
+        properties: {
+          code: str,
+          name: strOrNull,
+          flag_emoji: strOrNull,
+          relation: { type: 'string', enum: ['agreement', 'preferences', 'signed'] },
+          preferences: { type: ['string', 'null'], enum: ['grants', 'receives', 'both', null], description: 'For relation preferences: this country grants them to the partner, receives them from it, or both.' },
+          agreements: { type: 'array', items: str, description: 'IDs of the agreements behind the relation.' },
+        },
+        additionalProperties: false,
+      },
+    },
     _source_path: str,
   },
   additionalProperties: true,

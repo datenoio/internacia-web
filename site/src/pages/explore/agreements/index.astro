@@ -1,0 +1,185 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { agreements } from '../../../lib/data';
+import { agreementStatusLabel, byStatusOrder } from '../../../lib/agreements';
+import { num } from '../../../lib/format';
+import { path } from '../../../lib/urls';
+import { columns, type Stack } from '../../../scripts/charts';
+
+// Agreements by year signed (SPEC §8, V13): the trade agreements registry by year of signing,
+// stacked by kind. Investment treaties, trade relations agreements and preference schemes are
+// their own series, never counted with trade agreements (internacia-db docs/ai-consumers.md).
+// Years before FIRST_YEAR share one column: the registry has about a hundred of them over a century.
+const FIRST_YEAR = 1950;
+const EARLIER = 'earlier';
+const seriesNames = ['Trade agreements', 'Preference schemes', 'Trade relations agreements', 'Investment treaties'];
+const seriesOf = (type: string | null): number => (type === 'preference_scheme' ? 1 : type === 'trade_relations' ? 2 : type === 'investment' ? 3 : 0);
+const keyOf = (signed: string) => (Number(signed.slice(0, 4)) < FIRST_YEAR ? EARLIER : signed.slice(0, 4));
+const statuses = [...new Set(agreements().map((a) => a.status ?? ''))].filter(Boolean).sort(byStatusOrder);
+// Rows: [id, name, acronym, signed, series, status index]; arrays keep the page small.
+const rows = agreements()
+  .filter((a) => a.signed && /^\d{4}/.test(a.signed))
+  .map((a) => [a.id, a._name, a._acronym, a.signed!, seriesOf(a.agreement_type), statuses.indexOf(a.status ?? '')] as const);
+const undated = agreements().length - rows.length;
+const lastYear = Math.max(...rows.map((r) => Number(r[3].slice(0, 4))));
+
+const build = (list: typeof rows): Stack[] => {
+  const keys = [EARLIER, ...Array.from({ length: lastYear - FIRST_YEAR + 1 }, (_, i) => String(FIRST_YEAR + i))];
+  const counts = new Map(keys.map((k) => [k, seriesNames.map(() => 0)]));
+  for (const r of list) counts.get(keyOf(r[3]))![r[4]] += 1;
+  return keys.map((k) => ({
+    label: k === EARLIER ? `Before ${FIRST_YEAR}` : k,
+    key: k,
+    parts: counts.get(k)!.map((value, series) => ({ series, value })),
+  }));
+};
+const title = 'Agreements by year signed, by kind';
+const stacks = build(rows);
+// Axis labels on the decades: the first column is the catch-all, so they start at the second.
+const svg = columns({ stacks, seriesNames, title, labelEvery: 10, labelFrom: 1 });
+const data = JSON.stringify({ rows, seriesNames, statuses, statusLabels: statuses.map((s) => agreementStatusLabel(s)), firstYear: FIRST_YEAR, lastYear }).replace(/</g, '\\u003c');
+---
+
+<Base
+  section="Explore"
+  title="Agreements by year"
+  description="Trade agreements, preference schemes, trade relations agreements and investment treaties in the registry by year signed; pick a year to list them."
+  breadcrumbs={[
+    { name: 'Explore', href: path('explore/') },
+    { name: 'Agreements by year', href: path('explore/agreements/') },
+  ]}
+>
+  <section class="container page-head">
+    <h1>Agreements by year</h1>
+    <p class="lead">
+      {num(rows.length)} agreements in the trade agreements registry with a signing date, by year signed and kind. Choose a year to list
+      its agreements ({num(undated)} without a signing date, most of them still in negotiation or proposed, are not shown).
+    </p>
+    <p class="muted small">
+      Investment treaties and trade relations agreements grant no trade preferences, and a preference scheme is not reciprocal: each is
+      its own series. Catalogue records give the date the catalogue holds. <a href={path('agreements/')}>All trade agreements</a>
+    </p>
+  </section>
+  <section class="container" data-explorer="agreements" data-base={path()}>
+    <div class="explorer-controls js-only">
+      <label
+        >Kind
+        <select data-input="kind"><option value="">All kinds</option>{seriesNames.map((s, i) => <option value={String(i)}>{s}</option>)}</select>
+      </label>
+      <label
+        >Status
+        <select data-input="status"
+          ><option value="">All statuses</option>{statuses.map((s) => <option value={s}>{agreementStatusLabel(s)}</option>)}</select
+        >
+      </label>
+    </div>
+    <figure class="chart">
+      <ul class="legend" aria-label="Kind">
+        {
+          seriesNames.map((s, i) => (
+            <li>
+              <span class={`swatch series-${i + 1}`} aria-hidden="true" />
+              {s}
+            </li>
+          ))
+        }
+      </ul>
+      <div data-chart set:html={svg} />
+      <figcaption class="muted small">Select a column (click, or Tab and Enter) to list the agreements signed that year.</figcaption>
+    </figure>
+    <p class="explorer-status" role="status" aria-live="polite" data-status></p>
+    <div class="table-wrap" data-table tabindex="0" role="region" aria-label="Agreements by year signed">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Year</th>
+            {seriesNames.map((s) => <th scope="col" class="num">{s}</th>)}
+            <th scope="col" class="num">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            stacks.map((s) => (
+              <tr>
+                <td>{s.label}</td>
+                {s.parts.map((p) => (
+                  <td class="num">{num(p.value)}</td>
+                ))}
+                <td class="num">{num(s.parts.reduce((a, p) => a + p.value, 0))}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <script type="application/json" data-agreements set:html={data} />
+  </section>
+  <script>
+    import { columns, esc, n, type Stack } from '../../../scripts/charts';
+    import { params, setParams } from '../../../scripts/explore';
+
+    type Row = [string, string, string | null, string, number, number];
+    interface Data { rows: Row[]; seriesNames: string[]; statuses: string[]; statusLabels: string[]; firstYear: number; lastYear: number }
+    const EARLIER = 'earlier';
+    const root = document.querySelector<HTMLElement>('[data-explorer="agreements"]')!;
+    const base = root.dataset.base!;
+    const { rows, seriesNames, statuses, statusLabels, firstYear, lastYear } = JSON.parse(root.querySelector('[data-agreements]')!.textContent!) as Data;
+    const chart = root.querySelector<HTMLElement>('[data-chart]')!;
+    const table = root.querySelector<HTMLElement>('[data-table]')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const kindSel = root.querySelector<HTMLSelectElement>('[data-input="kind"]')!;
+    const statusSel = root.querySelector<HTMLSelectElement>('[data-input="status"]')!;
+    const keyOf = (signed: string) => (Number(signed.slice(0, 4)) < firstYear ? EARLIER : signed.slice(0, 4));
+    const labelOf = (key: string) => (key === EARLIER ? `Before ${firstYear}` : key);
+    let year: string | null = null;
+
+    const filtered = () =>
+      rows.filter((r) => (!kindSel.value || r[4] === Number(kindSel.value)) && (!statusSel.value || statuses[r[5]] === statusSel.value));
+    const stacks = (list: Row[]): Stack[] => {
+      const keys = [EARLIER, ...Array.from({ length: lastYear - firstYear + 1 }, (_, i) => String(firstYear + i))];
+      const counts = new Map(keys.map((k) => [k, seriesNames.map(() => 0)]));
+      for (const r of list) counts.get(keyOf(r[3]))![r[4]] += 1;
+      return keys.map((k) => ({ label: labelOf(k), key: k, parts: counts.get(k)!.map((value, series) => ({ series, value })) }));
+    };
+
+    function draw() {
+      const list = filtered();
+      const st = stacks(list);
+      chart.innerHTML = columns({ stacks: st, seriesNames, title: 'Agreements by year signed, by kind', labelEvery: 10, labelFrom: 1, selected: year });
+      chart.querySelectorAll<SVGGElement>('.col').forEach((g) => {
+        const pick = () => {
+          year = year === g.dataset.key ? null : g.dataset.key!;
+          draw();
+          chart.querySelector<SVGGElement>(`.col[data-key="${year}"]`)?.focus();
+        };
+        g.addEventListener('click', pick);
+        g.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), pick()));
+      });
+      if (year) {
+        const items = list.filter((r) => keyOf(r[3]) === year).sort((a, b) => a[3].localeCompare(b[3]) || a[1].localeCompare(b[1]));
+        status.textContent = `${n(items.length)} ${items.length === 1 ? 'agreement' : 'agreements'} signed ${year === EARLIER ? `before ${firstYear}` : `in ${year}`}.`;
+        table.innerHTML = `<table class="data"><thead><tr><th scope="col">Agreement</th><th scope="col">Signed</th><th scope="col">Kind</th><th scope="col">Status</th></tr></thead><tbody>${items
+          .map(
+            (r) =>
+              `<tr><td><a href="${esc(`${base}agreements/${r[0].toLowerCase()}/`)}">${esc(r[1])}</a>${r[2] && r[2] !== r[1] ? ` <span class="muted">(${esc(r[2])})</span>` : ''}</td><td class="date">${esc(r[3])}</td><td>${esc(seriesNames[r[4]])}</td><td>${esc(statusLabels[r[5]])}</td></tr>`,
+          )
+          .join('')}</tbody></table>`;
+      } else {
+        status.textContent = `${n(list.length)} agreements.`;
+        table.innerHTML = `<table class="data"><thead><tr><th scope="col">Year</th>${seriesNames.map((s) => `<th scope="col" class="num">${esc(s)}</th>`).join('')}<th scope="col" class="num">Total</th></tr></thead><tbody>${st
+          .map((s) => `<tr><td>${esc(s.label)}</td>${s.parts.map((p) => `<td class="num">${n(p.value)}</td>`).join('')}<td class="num">${n(s.parts.reduce((a, p) => a + p.value, 0))}</td></tr>`)
+          .join('')}</tbody></table>`;
+      }
+      setParams({ kind: kindSel.value, status: statusSel.value, year });
+    }
+
+    kindSel.addEventListener('change', draw);
+    statusSel.addEventListener('change', draw);
+    const p = params();
+    const kind = p.get('kind') ?? '';
+    kindSel.value = /^\d$/.test(kind) && seriesNames[Number(kind)] ? kind : '';
+    statusSel.value = statuses.includes(p.get('status') ?? '') ? p.get('status')! : '';
+    year = p.get('year');
+    draw();
+  </script>
+</Base>

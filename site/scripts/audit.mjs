@@ -69,6 +69,8 @@ const AXE_PAGES = [
   'explore/map/?mode=count',
   'explore/timeline/',
   'explore/founded/',
+  'explore/agreements/',
+  'explore/agreements/?kind=0&year=2004',
   'explore/headquarters/',
   'explore/compare/',
   'explore/compare/?ids=EU,NATO&measure=population&members=only',
@@ -86,7 +88,7 @@ const AXE_PAGES = [
 // through the protocol, and the page's context is lost (agreements/ with v5.1.0: 5,195 rows, about
 // 55,000 elements). Legacy mode runs axe.run in the page and returns the violations only.
 const AXE_LEGACY = new Set(['agreements/']);
-const LH_PAGES = ['', 'countries/fr/', 'blocks/un/', 'blocks/eu/', 'blocks/', 'agreements/', 'agreements/euvn/', 'types/intorg/', 'stats/', 'explore/map/', 'explore/headquarters/', 'explore/compare/', 'embed/blocks/un/', 'embed/countries/fr/'];
+const LH_PAGES = ['', 'countries/fr/', 'blocks/un/', 'blocks/eu/', 'blocks/', 'agreements/', 'agreements/euvn/', 'types/intorg/', 'stats/', 'explore/map/', 'explore/agreements/', 'explore/headquarters/', 'explore/compare/', 'embed/blocks/un/', 'embed/countries/fr/'];
 const LH_MIN = 0.95;
 const LCP_MAX_MS = 2500;
 
