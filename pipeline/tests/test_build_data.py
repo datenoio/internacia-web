@@ -84,3 +84,22 @@ def test_check_duckdb_version():
     check_duckdb_version({}, installed="0.1.0")
     with pytest.raises(BuildError, match="older than min_duckdb"):
         check_duckdb_version({"min_duckdb": "1.5.4"}, installed="1.5.3")
+
+
+@pytest.mark.parametrize("sql_name", ["similar_blocks", "similar_countries"])
+def test_jaccard_rounds_ties_half_up(sql_name):
+    """97 shared of 160 is 0.60625: 0.6063 on every DuckDB version (2.0 rounds the DOUBLE down)."""
+    from build_data import query_rows
+
+    con = duckdb.connect()
+    # similar_blocks: blocks A and B share 97 of 160 countries. similar_countries: countries A and
+    # B share 97 of 160 blocks (the same table with the columns swapped).
+    a = [f"S{i}" for i in range(97)] + [f"A{i}" for i in range(30)]
+    b = [f"S{i}" for i in range(97)] + [f"B{i}" for i in range(33)]
+    rows = [("A", x) for x in a] + [("B", x) for x in b]
+    if sql_name == "similar_countries":
+        rows = [(x, y) for y, x in rows]
+    con.execute("CREATE TABLE current_memberships (intblock_id VARCHAR, country_code VARCHAR, include_type VARCHAR)")
+    con.executemany("INSERT INTO current_memberships VALUES (?, ?, 'country')", rows)
+    got = {(r.get("id") or r.get("code"), r["other"]): r["jaccard"] for r in query_rows(con, sql_name)}
+    assert got[("A", "B")] == 0.6063

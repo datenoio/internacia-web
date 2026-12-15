@@ -167,7 +167,10 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   applies the `country_borders` view's rule (a row without `until` is current) and
   `check_border_rule` fails the build if the result differs from the view. The view runs on DuckDB
   1.5.4 from v4.3.0; releases before it raise "Non-inner join on correlated columns not
-  supported" there. No row means no closure is recorded, never "open". Most rows rest on travel
+  supported" there. The pipeline runs DuckDB 2.0.1 since 2026-12; it reads the releases' storage
+  format (v1.0.0, `min_duckdb` 1.5.4) and gives the same output as 1.5.4 on v5.3.0 and v5.4.0.
+  DuckDB 2.0 rounds a DOUBLE that falls on a tie differently (`round(97 / 160, 4)` is 0.6062, not
+  0.6063): round in integer arithmetic, as `sql/similar_*.sql` do for `jaccard`. No row means no closure is recorded, never "open". Most rows rest on travel
   advice, which describes crossings for travellers (a `closed` border may still carry freight):
   the card and its Markdown twin say so with `BORDER_EVIDENCE_NOTE` (`lib/design.ts`); do not
   call a border "closed to goods".
