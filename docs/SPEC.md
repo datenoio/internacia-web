@@ -1063,7 +1063,9 @@ Delivered in two parts. **M1a**: indexes, cards, twins, lite and entity JSON, al
 structured data, guardrails). **M1b**: membership map (V1) and country locator map, entity
 finder, 404 suggestions, OpenAPI and JSON Schemas (validated in `check_site.py`), and
 `site/scripts/audit.mjs`: axe on 17 sample pages in light and dark themes, Lighthouse on five
-(the largest pages included), served with gzip like GitHub Pages.
+(the largest pages included), served with gzip like GitHub Pages. A page that misses a Lighthouse
+gate is measured twice more and judged on the median run by performance score: simulated
+throttling varies on shared CI runners.
 
 - Country and intblock indexes and cards ([§6.2](#62-countries-index)–[§6.5](#65-intblock-card)),
   including the membership map (V1) on intblock cards.
