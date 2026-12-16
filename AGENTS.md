@@ -179,8 +179,11 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   twins in an "Earlier periods" column placed before "Route role" (`check_site.py` reads roles
   from the last column), the members CSV in a last `prior_periods` column, and the JSON rows in
   `prior_periods`, only on rows that have any. `check_site.py` ("earlier periods") compares
-  each form with the table. The membership-over-time charts still count the current period
-  only.
+  each form with the table. The membership-over-time chart on intblock cards and the accession
+  timeline explorer count the earlier periods too: both use `scripts/timeline.ts` (`spans`,
+  `membersByYear`), and `check_site.py` ("membership over time") recounts each card's members by
+  year from its roster. A member that left in year y is not counted in y. The explorer's table
+  lists every year in which an entry joined or left, also when the count stays the same.
 - Card border facts come from the `border_status` table (note, dates, sources): `derive.py`
   applies the `country_borders` view's rule (a row without `until` is current) and
   `check_border_rule` fails the build if the result differs from the view. The view runs on DuckDB
