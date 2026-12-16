@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Draft 0.1 — for review |
 | **Date** | 2026-11-19 |
-| **Data baseline** | [internacia-db](https://github.com/datenoio/internacia-db) v5.3.0 (contract 5.3) |
+| **Data baseline** | [internacia-db](https://github.com/datenoio/internacia-db) v5.4.0 (contract 5.4) |
 | **Owner** | Dateno ([datenoio](https://github.com/datenoio)) |
 | **Hosting** | Dedicated server ([§11.4](#114-dedicated-server-ax42)) since 2026-11-23, custom domain `internacia.io` (written as `<DOMAIN>` in §11.2); GitHub Pages as fallback |
 
@@ -30,7 +30,7 @@ All corrections go to internacia-db.
 
 1. **Make the product visible.** Anyone can see what internacia-db contains, how complete it is
    and how current it is, without installing anything.
-2. **One card per entity.** Every country (256), intblock (1,775), trade agreement (5,309), block
+2. **One card per entity.** Every country (256), intblock (1,775), trade agreement (5,384), block
    type (83) and topic (154) has its own permanent page.
 3. **Answer common questions visually.** Who belongs to X? What does country Y belong to? What do
    X and Z have in common? When were these organizations founded? Where are they based?
@@ -82,7 +82,7 @@ Assets used:
 
 | Asset | Use |
 |-------|-----|
-| `internacia.duckdb` | Main query source: tables `countries`, `intblocks`, `blocktypes`, `memberships`, `border_status` (from v4.1.0), `trade_agreements` and `trade_agreement_parties` (from v5.0.0), `trade_agreement_instruments` (from v5.1.0), `_meta`, alias tables; views `current_memberships`, `country_trade_agreements` (from v5.0.0), `country_currencies`, `country_languages`, `country_timezones`. The trade agreements registry is read from DuckDB: its JSONL exports carry the same columns. The pipeline applies the rule of the `country_borders` view (v4.1.0) to `border_status`, whose rows carry the note, dates and sources, and fails if the result differs from the view. The view runs on DuckDB 1.5.4 (`min_duckdb`) from v4.3.0; before, it needed DuckDB 2.0 |
+| `internacia.duckdb` | Main query source: tables `countries`, `intblocks`, `blocktypes`, `memberships`, `border_status` (from v4.1.0), `trade_agreements` and `trade_agreement_parties` (from v5.0.0), `trade_agreement_instruments` (from v5.1.0), `membership_prior_periods` and `entity_names` (from v5.4.0), `_meta`, alias tables; views `current_memberships`, `country_trade_agreements` (from v5.0.0), `membership_periods` and `membership_history` (from v5.4.0), `country_currencies`, `country_languages`, `country_timezones`. The trade agreements registry is read from DuckDB: its JSONL exports carry the same columns, less the derived date columns of contract 5.4. The pipeline applies the rule of the `country_borders` view (v4.1.0) to `border_status`, whose rows carry the note, dates and sources, and fails if the result differs from the view. The view runs on DuckDB 1.5.4 (`min_duckdb`) from v4.3.0; before, it needed DuckDB 2.0 |
 | `countries.jsonl.zst`, `intblocks.jsonl.zst` | Entity records as cards and JSON twins show them, with every field, including those exported to full JSON only (`suborganizations`, `founding_members`, `membership_applicability`, `notes`, `recognition_status`, `previous_names`, `official_documents`, `social_media`, `secretariat`). Intblock rosters come from `includes[]`: the `memberships` table leaves out organization members |
 | `contract.json` | Contract version check, enum values, deprecated enum values (`deprecated[]`), table schemas |
 | `SHA256SUMS` | Integrity check of every downloaded asset |
@@ -109,10 +109,10 @@ The repository commits a lock file, `internacia.lock.json`:
 ```json
 {
   "repository": "datenoio/internacia-db",
-  "tag": "v5.3.0",
-  "git_commit": "67dba8729aa497e59f58667f649582191e082a5d",
+  "tag": "v5.4.0",
+  "git_commit": "47bb5b938659e56a6376ec1f5959ea4065a2cb33",
   "contract_major": 5,
-  "sha256sums_sha256": "822de9bf35d10680da3e71c631b6b970fd4d9cef60bf78056510e66d38cd9799"
+  "sha256sums_sha256": "b480d2cc0da8460ce900b8d8b737d32db823172d14cad3754da0b15befebe675"
 }
 ```
 
@@ -239,6 +239,21 @@ The site's data code must follow them.
   former recipients of `AGOA` (11) and `GSPPLUS` (9) with a `left` date; the registry exports them
   as `former_party` beneficiaries, which the agreement card lists under former parties, and
   `membership_count` may count only current entries, which is what the card compares it with.
+- Contract 5.4 (v5.4.0) adds, beside each partial date string (`joined`, `left`, `founded`,
+  `dissolved`, `signed`, `provisional_application`, `in_force`, `ended`), the DATE columns
+  `<field>_earliest` and `<field>_latest` and `<field>_precision` (`day`, `month`, `year`,
+  `range`), with the macros that compute them (`partial_date_earliest` and so on). Only the
+  database has them: the JSONL exports do not. The site shows the strings as given and reads
+  `trade_agreements` without these columns (`without_derived_dates` in `release.py`), so an
+  agreement's record is the export's. The release also adds `membership_prior_periods`, the
+  earlier periods of re-admitted members (48 in 18 intblocks, such as Greece in the Council of
+  Europe, 1949-1970), the views `membership_periods` and `membership_history`, the table macro
+  `memberships_as_of`, and `entity_names` (24,759 names for lookup). The intblocks export carries
+  the earlier periods as `includes[].prior_periods` (`joined`, `left`, `note`), which the block
+  JSON passes through like any export field; no card shows them yet. Data: 75 more agreements,
+  all of China (74 trade relations agreements from the PRC MFA treaty database, 413 to 487, and a
+  China-Egypt framework agreement), 12,092 more `joined` dates and 58 more `left` dates on
+  membership edges.
 - A country's trade agreements are the `country_trade_agreements` view: one row per agreement it
   is a current party to, directly or through a bloc party (the EU) expanded to the bloc's current
   members, with `via` set to the bloc. Coverage is current, not historical; the card says so.
@@ -253,7 +268,7 @@ The site's data code must follow them.
   under the same ID. Their old intblock URLs redirect to the agreement card, and the card notes the
   former record.
 
-### 4.5 Baseline figures (v5.3.0)
+### 4.5 Baseline figures (v5.4.0)
 
 For sizing only; the site computes all figures at build time.
 
@@ -262,17 +277,17 @@ For sizing only; the site computes all figures at build time.
 | Country records / ISO 3166-1 entries | 256 / 249 |
 | Intblocks | 1,775 |
 | Block types (deprecated) / topics | 83 (3) / 154 |
-| Membership edges / current / with `joined` date / with `left` date | 74,297 / 72,806 / 35,522 / 589 |
+| Membership edges / current / with `joined` date / with `left` date | 74,399 / 72,865 / 47,614 / 647 |
 | Membership edges with a route `role` / intblocks with roles | 197 / 75 |
 | Intblocks with `founded` / headquarters / `partof` | 1,661 / 1,117 / 440 |
-| Intblocks with Wikidata ID / `last_verified` / `institutional_design` | 1,450 / 1,722 / 112 |
+| Intblocks with Wikidata ID / `last_verified` / `institutional_design` | 1,450 / 1,724 / 112 |
 | `border_status` rows | 18 |
-| Trade agreements / in force / two parties / linked to an intblock / `official` | 5,309 / 3,273 / 4,932 / 104 / 1,330 |
-| Of them investment treaties / trade relations agreements / preference schemes / `suspended` | 3,507 / 413 / 59 / 9 |
+| Trade agreements / in force / two parties / linked to an intblock / `official` | 5,384 / 3,350 / 5,007 / 104 / 1,405 |
+| Of them investment treaties / trade relations agreements / preference schemes / `suspended` | 3,507 / 487 / 59 / 9 |
 | With `desta_id` / `edit_uuid` (distinct) | 709 / 3,902 (3,872) |
-| With `provisional_application` (no `in_force`) / instruments (agreements with any) | 40 (18) / 245 (92) |
-| `trade_agreement_parties` rows / `country_trade_agreements` rows / countries | 15,791 / 19,600 / 238 |
-| Languages in intblock `other_names` | 83 |
+| With `provisional_application` (no `in_force`) / instruments (agreements with any) | 41 (18) / 245 (92) |
+| `trade_agreement_parties` rows / `country_trade_agreements` rows / countries | 15,939 / 19,757 / 238 |
+| Languages in intblock `other_names` | 79 |
 | Country `native_names` entries / languages | 388 / 126 |
 | Release assets: `internacia.duckdb` / `intblocks.parquet` / `memberships.parquet` | 8.7 MB / 1.1 MB / 167 KB |
 
@@ -523,7 +538,7 @@ See [§8](#8-visualizations). Each explorer has a shareable URL with its state i
      names, acronyms and codes of countries, intblocks and trade agreements, in all languages
      (`/api/v1/search-index.json`, budget ≤ 300 KB gzip). Typing "НАТО", "北约" or "OTAN" finds NATO.
      Investment treaties (v5.1.0: 3,503 records) are left out: with them the index is about
-     360 KB gzip, without them about 280 KB (v5.2.0 and v5.3.0: 298 KB, close to the budget). Full-text
+     360 KB gzip, without them about 280 KB (v5.2.0 to v5.4.0: 298 KB, close to the budget). Full-text
      search and the country cards list them.
   2. **Full-text search** page over all HTML (Pagefind).
 - Results show entity type, code or acronym, and the matched name with its language.
@@ -540,7 +555,7 @@ See [§8](#8-visualizations). Each explorer has a shareable URL with its state i
   investment treaties made nearly every record bilateral), each a link to the list it counts; the registry's
   scope note and the share of catalogue records in a collapsed "About the registry"; then the list,
   and below it the counts by status and by type (bars with their values as text, each a link to the
-  list with that filter). The list is a table of all 5,309 agreements — name and acronym (link, with
+  list with that filter). The list is a table of all 5,384 agreements — name and acronym (link, with
   an "Official sources" badge on the records checked against them), type, status (badge: in force
   filled; terminated, superseded and abandoned marked, as on the card), signed, in force, ended
   ("—" when not recorded), number of parties. An agreement applied only provisionally shows the
@@ -673,7 +688,7 @@ Formal intergovernmental organization, regional scope. Founded 1967. Headquarter
 | `types.json`, `types/{key}.json` | Block types with counts and member intblock IDs | — |
 | `topics.json`, `topics/{key}.json` | Topics with counts and intblock IDs | — |
 | `geography/{slug}.json` | Countries and intblocks of an area | — |
-| `memberships.json` | All current membership edges of countries and territories `[block_id, country_code, status, joined, role]` as arrays (72,806 in v5.3.0: 378 KB) | 500 KB |
+| `memberships.json` | All current membership edges of countries and territories `[block_id, country_code, status, joined, role]` as arrays (72,865 in v5.4.0: 412 KB, against 378 KB in v5.3.0, which had 12,000 fewer `joined` dates) | 500 KB |
 | `stats.json` | Figures behind the Statistics page | 20 KB |
 | `search-index.json` | Entity finder index | 300 KB |
 | `aliases.json` | Retired and renamed IDs with targets | 2 KB |
@@ -840,7 +855,7 @@ Generated data (`.cache/`, `site/src/generated/`) is not committed.
 ### 10.3 Build pipeline
 
 ```text
-fetch.py ──► .cache/internacia/v5.3.0/  (assets + vocab files, verified)
+fetch.py ──► .cache/internacia/v5.4.0/  (assets + vocab files, verified)
    │
 build_data.py ──► site/src/generated/*.json  (cards, indexes, stats, search index, aliases)
    │
@@ -854,7 +869,9 @@ checks (§12) ──► deploy to GitHub Pages
 - Target build time on GitHub Actions: ≤ 10 minutes.
 - Output size target: ≤ 1 GB, the GitHub Pages limit, which holds while Pages is the fallback
   ([§11.4](#114-dedicated-server-ax42)). It was ≤ 300 MB until v5.1.0 and ≤ 450 MB in v5.1.0;
-  with v5.2.0 it was raised to 1 GB rather than trimming the site. With
+  with v5.2.0 it was raised to 1 GB rather than trimming the site. v5.4.0 adds about 5 MB (75
+  agreements, 12,000 more membership dates): 480 MB against 475 MB for v5.3.0, both built on one
+  machine (416 MB and 412 MB of file content in decimal MB). With
   v5.3.0 the site is about 446 MB (`du -sh site/dist`; 389 MB of file content): trade agreement
   cards 93 MB, API 91 MB, blocks 90 MB, countries 54 MB, social images 50 MB, Pagefind 34 MB,
   widgets 22 MB; the DESTA and EDIT IDs added about 3 MB of content. With v5.2.0 it was about
@@ -999,7 +1016,7 @@ The build fails when any of these checks fails.
 | Check | Rule |
 |-------|------|
 | Integrity | [§4.3](#43-verification) checks pass |
-| Count parity | Country cards = rows in `countries` (256 in v5.3.0); intblock cards = rows in `intblocks` (1,775); trade agreement cards = rows in `trade_agreements` (5,309); type pages = 83; topic pages = distinct topic keys |
+| Count parity | Country cards = rows in `countries` (256 in v5.4.0); intblock cards = rows in `intblocks` (1,775); trade agreement cards = rows in `trade_agreements` (5,384); type pages = 83; topic pages = distinct topic keys |
 | Roster parity | For every intblock, the number of current members on the card = rows in `current_memberships` for it; the edges of `memberships.json` and `/explore/map/edges.json` = the view's country and territory rows |
 | Twin parity | For a sample of 50 entities (and all featured ones), HTML, Markdown and JSON carry the same codes, names, statuses and dates; for every entity, route roles (HTML, Markdown, JSON, CSV) and border status (HTML, Markdown, JSON) agree |
 | Trade agreements | For every agreement, the parties in HTML, Markdown and JSON = its `party` rows in `trade_agreement_parties`, their grantor and beneficiary roles = the table's `role`, and its instruments = its rows in `trade_agreement_instruments` (contract 5.1); its coverage map (V11) = the view's countries and the former country parties on the base map; for every country, its trade agreements (with `via`) in HTML and JSON, and their IDs in Markdown, = its rows in `country_trade_agreements`, with the view's `role` in JSON and in the HTML kind filter; its trading partners (V12) are the same in HTML, Markdown, JSON and on the map, each through agreements that cover both countries, and the relation holds both ways; `/explore/agreements/` (V13) lists every agreement with a signing date once |
@@ -1065,8 +1082,8 @@ the bump workflow builds, checks and (since 2026-12) audits the site itself.
 Decisions taken in M2b: the map explorer combines V1 and V2 (`/explore/map/?id=` and
 `?mode=count&type=&scope=`); count mode used `/api/v1/memberships.json` (every current edge,
 260 KB gzip). Since 2026-12 it reads `/explore/map/edges.json`, the same edges as intblock ID to
-member codes without status, date or role (51 KB gzip with v5.3.0, budget 80 KB, against 378 KB
-for the bulk file, whose budget rose from 300 KB to 500 KB). Like `/agreements/facets.json`, the
+member codes without status, date or role (51 KB gzip with v5.3.0 and v5.4.0, budget 80 KB, against 378 KB
+(412 KB with v5.4.0) for the bulk file, whose budget rose from 300 KB to 500 KB). Like `/agreements/facets.json`, the
 file is not part of the API, and `check_site.py` compares both files with the
 `current_memberships` view. The compare map (V6) colours countries by how many of the selected intblocks they
 belong to, not by combination, because combinations outnumber distinguishable colours; the UpSet
