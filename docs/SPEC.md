@@ -803,13 +803,17 @@ small territories) are drawn as dots at `centroid`.
 
 ### 9.3 Language
 
-- Interface language at launch: English.
+- Interface language: English only.
 - Entity names are always shown in the languages the data has (UN languages for countries;
   up to 78 languages for intblocks), with the right script direction (`dir="rtl"` for Arabic).
-- Phase 3 adds interface translations into the other UN languages (Arabic, Chinese, French,
-  Russian, Spanish) under `/{lang}/` prefixes with `hreflang` links. Card content then uses the
-  localized names from `other_names`; descriptions stay in English until the data has
-  translations.
+  The entity finder matches names in all of them.
+- Interface translations into the other UN languages (Arabic, Chinese, French, Russian,
+  Spanish) under `/{lang}/` prefixes, planned as M3b, were dropped on 2026-12-16. From the build
+  then: each language would add about 7,750 HTML pages and 210 MB, so five would bring the site
+  to about 1.5 GB (over the 1 GB of the Pages fallback), and the CI build step, 4.2 minutes then,
+  would take an estimated 21. Descriptions, notes and vocabularies (statuses, topics, roles)
+  exist in English only, and organization names in another UN language cover 40 to 58 % of
+  intblocks.
 
 ### 9.4 Neutrality
 
@@ -895,7 +899,7 @@ checks (§12) ──► deploy to GitHub Pages
   treaties), and one card per record (§1, goal 2) cannot stay under 300 MB: a small agreement card
   is about 11.6 KB, of which the shared layout is about 6.5 KB, and each card with its Markdown twin
   takes 16 KB on disk. Grouping provenance by source is the one trim made with v5.1.0. The target
-  was raised rather than leaving cards out; M3b must still plan its size before adding languages.
+  was raised rather than leaving cards out.
   With v5.0.0 the site was about 294 MB
   (`du -sh site/dist`; 263 MB of file content): blocks 83 MB, API 60 MB, social images 45 MB,
   countries 46 MB, widgets 21 MB, trade agreement cards 16 MB, Pagefind 14 MB. The trade
@@ -985,8 +989,8 @@ keep working. Until the domain existed, the site deployed there with a `noindex`
 ### 11.4 Dedicated server (AX42)
 
 The site moved from GitHub Pages to a Hetzner AX42 dedicated server on 2026-11-23: room to grow
-(interface translations, M3b, take the site past the 1 GB limit of Pages) and control of HTTP
-behaviour. The maintainers run other projects on the same server, and its Caddy serves them too.
+past the 1 GB limit of Pages (interface translations, M3b, were then planned; dropped on
+2026-12-16, §9.3) and control of HTTP behaviour. The maintainers run other projects on the same server, and its Caddy serves them too.
 Files are in [`deploy/ax42/`](../deploy/ax42/); the steps are in its README.
 
 - **Serving.** Caddy, in Docker, serves `/srv/internacia/current` read-only, with Let's Encrypt
@@ -1161,7 +1165,8 @@ Decisions taken when V6 was extended (after M3c):
 ### M3 — Reach
 
 Delivered in parts. **M3a**: embeddable widgets and the receiving side of `repository_dispatch`.
-**M3b**: interface translations. **M3c**: custom domain, `internacia.io` (§11.2).
+**M3b**: interface translations, dropped on 2026-12-16 ([§9.3](#93-language)). **M3c**: custom
+domain, `internacia.io` (§11.2).
 
 Decisions taken in M3a: widgets are static pages under `/embed/blocks/{id}/` (membership map,
 1,255 intblocks whose roster has countries on the map) and `/embed/countries/{code}/` (current
@@ -1175,12 +1180,11 @@ the height and title; it accepts messages only from its own frame and origin. Wi
 Markdown or JSON twin: the card and its twins hold the facts. `/embed/` documents the widgets,
 with live examples. Country lists are compact strings (France has about 500 entries); the widgets
 add about 17 MB, so the site is about 305 MB, above the 300 MB target of §10.3 and well under the
-1 GB limit of GitHub Pages (§10.3 gives the current size, back under the target); M3b must plan
-its size before adding languages. The dedicated server of §11.4 has room for far more; the 1 GB
+1 GB limit of GitHub Pages (§10.3 gives the current size, back under the target). The dedicated server of §11.4 has room for far more; the 1 GB
 limit goes away when Pages stops being the fallback.
 
 - Custom domain live with HTTPS; `noindex` removed.
-- Interface translations into the UN languages ([§9.3](#93-language)).
+- Interface translations into the UN languages: dropped ([§9.3](#93-language)).
 - Embeddable widgets: `<iframe>` or web component for "membership map of X" and "memberships of
   country Y", with attribution.
 - Optional `repository_dispatch` from internacia-db releases.
@@ -1201,7 +1205,7 @@ limit goes away when Pages stops being the fallback.
 | Q2 | Visual identity: Dateno brand styles or an internacia identity of its own | Neutral design tokens, easy to replace |
 | Q3 | Web analytics: none, or a cookie-free counter (for example GoatCounter or Plausible) | None |
 | Q4 | AI crawler policy in `robots.txt` | Allow all |
-| Q5 | Order of interface languages after English | Russian, French, Spanish, Chinese, Arabic |
+| Q5 | Order of interface languages after English | Decided 2026-12-16: none; the interface stays in English (§9.3) |
 | Q6 | Should internacia-db's own docs site (`datenoio.github.io/internacia-db/`) link to or merge into this site | Cross-link from both sides |
 | Q7 | Show deprecated status values (`associate`, `associated_observer`) under their replacement label | Show the label from `includes_status.yaml` and mark it deprecated |
 | Q8 | Redirect a removed trade agreement ID (v5.2.0: `COMX`, now `G-3`): ask internacia-db for registry aliases, or read the release's `migration` file | No redirect; the 404 page suggests close matches |
