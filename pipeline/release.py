@@ -122,6 +122,21 @@ def _rows(con, sql: str) -> list[dict]:
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
+DERIVED_DATE_SUFFIXES = ("_earliest", "_latest", "_precision")
+
+
+def without_derived_dates(rows: list[dict]) -> list[dict]:
+    """Drop the columns contract 5.4 derives from a partial date string: `<field>_earliest` and
+    `<field>_latest` (DATE) and `<field>_precision` beside `<field>`. They restate the string, which
+    the site shows as the registry gives it. A column is dropped only when `<field>` is a column too.
+    """
+    if not rows:
+        return rows
+    columns = rows[0].keys()
+    derived = {c for c in columns for s in DERIVED_DATE_SUFFIXES if c.endswith(s) and c[: -len(s)] in columns}
+    return [{k: v for k, v in r.items() if k not in derived} for r in rows] if derived else rows
+
+
 def _downloads(assets: Path, repository: str, tag: str) -> list[dict]:
     """Release files with size and SHA-256, for the Data & API page."""
     package = json.loads((assets / "datapackage.json").read_text(encoding="utf-8"))
@@ -183,8 +198,9 @@ def load_release(cache_dir: Path, repository: str, tag: str) -> Release:
                 "SELECT country_code, neighbor_iso3, current_status FROM country_borders"
             ).fetchall()
         }
-        # The registry's JSONL exports carry the same columns as these tables.
-        trade_agreements = _rows(con, "SELECT * FROM trade_agreements ORDER BY id")
+        # The registry's JSONL exports carry the same columns as these tables, less the derived
+        # date columns (contract 5.4), which only the database has.
+        trade_agreements = without_derived_dates(_rows(con, "SELECT * FROM trade_agreements ORDER BY id"))
         trade_agreement_parties = _rows(
             con,
             'SELECT agreement_id, party_id, party_type, role, status, signed, provisional_application, in_force, joined, "left", note, source '

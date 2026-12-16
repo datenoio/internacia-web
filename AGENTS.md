@@ -20,7 +20,9 @@ to 5,195 records (investment treaties, trade relations agreements, preference sc
 and beneficiary roles) and adds provisional application, sub-schemes and instruments. Data v5.2.0
 (contract 5.2) changes no field or vocabulary: 1,774 intblocks and 5,309 agreements. Data v5.3.0
 (contract 5.3) adds the DESTA and EDIT catalogue IDs of agreements (`desta_id`, `edit_uuid`) and
-former AGOA and GSP+ beneficiaries: 1,775 intblocks. Next are
+former AGOA and GSP+ beneficiaries: 1,775 intblocks. Data v5.4.0 (contract 5.4) adds DATE columns
+derived from the partial date strings, earlier membership periods of re-admitted members and an
+`entity_names` lookup table: 5,384 agreements. Next are
 interface translations (M3b)
 ([SPEC §13](docs/SPEC.md#13-milestones)). Since 2026-11-23 a dedicated server serves the site
 ([SPEC §11.4](docs/SPEC.md#114-dedicated-server-ax42)); GitHub Pages still deploys every build as the fallback.
@@ -59,7 +61,7 @@ interface translations (M3b)
   the workflow builds, checks and audits the site (axe, Lighthouse) and opens a pull request; a
   failed audit opens it as a draft that says so and fails the workflow.
 - The pipeline reads one internacia-db contract MAJOR, `CONTRACT_MAJOR` in `pipeline/lock.py`
-  (currently 5; the lock pins v5.3.0, contract 5.3). `bump.py update` refuses a release with another MAJOR and leaves the lock as it
+  (currently 5; the lock pins v5.4.0, contract 5.4). `bump.py update` refuses a release with another MAJOR and leaves the lock as it
   is; a lock with another `contract_major` fails to load. For a new MAJOR, raise the constant
   together with the code the new contract needs, then run `bump.py update` in the same pull request.
 
@@ -96,7 +98,8 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   with "(deprecated label)" (`statusDeprecated`); never remap them to `associate_member`. No
   record uses them from v4.3.0 on; keep the handling until a MAJOR removes them.
 - Trade agreements registry (contract 5.0): `trade_agreements`, `trade_agreement_parties` and the
-  `country_trade_agreements` view, read from DuckDB (the JSONL exports have the same columns).
+  `country_trade_agreements` view, read from DuckDB (the JSONL exports have the same columns, less
+  the derived date columns below).
   `derive.derive_agreements` writes `agreements.json`; country cards get `_trade_agreements` (the
   view: current coverage, a bloc party such as the EU expanded to its current members, `via` = the
   bloc, every agreement status) and `_former_trade_agreements`; intblock cards get
@@ -113,7 +116,7 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   and the agreement card's party and covered rows carry `data-member` (the map's row link;
   `check_site.py` reads it). `/explore/agreements/` embeds one array per dated agreement
   (about 64 KB gzip).
-- Contract 5.1 registry facts: `investment` (3,507 records in v5.3.0, `-BIT` IDs) and `trade_relations`
+- Contract 5.1 registry facts: `investment` (3,507 records in v5.3.0 and v5.4.0, `-BIT` IDs) and `trade_relations`
   (`-TRA`) grant no preferences, and a preference scheme's parties have `role` grantor or
   beneficiary (`party` on every other agreement). Count them apart from trade agreements
   (internacia-db `docs/ai-consumers.md`): `agreementKind` and `kindSummary` (`lib/agreements.ts`)
@@ -132,7 +135,7 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   `check_site.py` compares party roles and instruments in every form with the tables.
 - The entity finder index (`/api/v1/search-index.json`, ≤ 300 KB gzip) leaves out investment
   treaties: with them it is about 360 KB gzip (v5.1.0), without them about 280 KB (298 KB with
-  v5.2.0 and v5.3.0, 2 KB under the budget). `check_site.py` fails the build above 300,000 bytes
+  v5.2.0 to v5.4.0, 2 KB under the budget). `check_site.py` fails the build above 300,000 bytes
   gzip (`SEARCH_INDEX_GZIP_MAX`). Pagefind and the country cards still find them.
 - The trade agreements registry has no alias table: a record removed upstream loses its card and
   its URL gets the 404 page (v5.2.0 removed `COMX`, a duplicate of `G-3`; SPEC §5.3, Q8). Do not
@@ -163,6 +166,14 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   budgets and compares both files with the `current_memberships` view.
 - `institutional_design`: an absent object or subfield means unknown, never "none"; `none` inside
   `independent_organs` or `enforcement` is a value. `veto_holders` are alpha-2 codes.
+- Contract 5.4 adds `<field>_earliest`, `<field>_latest` (DATE) and `<field>_precision` beside
+  each partial date string (`joined`, `left`, `founded`, `dissolved`, `signed`, `in_force`, …) in
+  DuckDB only; the JSONL exports lack them. The site shows the strings as given:
+  `release.without_derived_dates` drops these columns from `SELECT * FROM trade_agreements`, so an
+  agreement's record is the export's. Read any other table with `SELECT *` the same way, or
+  `write_json` fails with "Object of type date is not JSON serializable". The earlier periods of
+  re-admitted members (`membership_prior_periods`, 48 in v5.4.0) reach the block JSON as
+  `includes[].prior_periods` from the intblocks export; no card shows them yet.
 - Card border facts come from the `border_status` table (note, dates, sources): `derive.py`
   applies the `country_borders` view's rule (a row without `until` is current) and
   `check_border_rule` fails the build if the result differs from the view. The view runs on DuckDB
@@ -226,7 +237,8 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   are excluded from the index in the build script.
 - Social images (`src/lib/og.ts`) take about 50 ms each; keep their SVG simple. They use about
   eight colours, so a smaller palette saves nothing. Trade agreement cards use the default image.
-  Site size is about 446 MB with v5.3.0 (389 MB of file content; 445 MB with v5.2.0), under the target of ≤ 1 GB
+  Site size is about 446 MB with v5.3.0 (389 MB of file content; 445 MB with v5.2.0; v5.4.0 adds
+  about 5 MB), under the target of ≤ 1 GB
   (SPEC §10.3), the GitHub Pages limit: raised from 300 MB to 450 MB when the registry grew from
   839 to 5,195 records, and to 1 GB with v5.2.0 instead of trimming the site. Agreement cards
   take 93 MB, each card with its twin 16 KB on disk (it was 427 MB with v5.1.0,
@@ -247,7 +259,8 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   overflow a smaller estimate, overlap the next chunk's, and axe fails `target-size`. Re-measure
   when rows get taller (v5.1.0: long official titles of `-TRA` and `-TIFA` records make rows up to
   406px; the tallest agreements chunk is 13,200px at 1280px and 18,700px on a phone; v5.2.0:
-  12,700px and 18,200px, blocks 11,100px and 16,300px; v5.3.0 lays the two tables out as v5.2.0 did).
+  12,700px and 18,200px, blocks 11,100px and 16,300px; v5.3.0 lays the two tables out as v5.2.0 did;
+  v5.4.0: agreements 12,400px and 18,000px, blocks 10,900px and 16,300px).
 - Lighthouse's simulated 4G waits for the whole HTML document before the first paint, about
   5.6 ms per KB gzip: `/agreements/` at 290 KB (v5.1.0) scored performance 0.94-0.96 against the
   0.95 gate, FCP 2.25 s. Its rows carry no filter attributes (`data-rows`: `tables.ts` loads them
@@ -255,7 +268,7 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   `lib/agreements.ts` feeds both the file and the facet counts), the name is sorted on its link
   (`data-sort-by`) and phone labels come from `--label-N` on the table: 150 KB, FCP 1.5 s,
   score 1. `check_site.py` fails the index above 180 KB gzip (`INDEX_HTML_GZIP_MAX`, SPEC §10.4).
-  Per-row markup there is paid 5,309 times (v5.3.0): add none without measuring.
+  Per-row markup there is paid 5,384 times (v5.4.0): add none without measuring.
 - axe's partial run (`@axe-core/playwright` default) loses the page's context on `/agreements/`
   (about 55,000 elements): `audit.mjs` runs it in legacy mode with violations only (`AXE_LEGACY`).
   Add any other page of that size there.

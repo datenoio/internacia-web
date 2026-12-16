@@ -1,7 +1,7 @@
 {
   "repository": "datenoio/internacia-db",
-  "tag": "v5.3.0",
-  "git_commit": "67dba8729aa497e59f58667f649582191e082a5d",
+  "tag": "v5.4.0",
+  "git_commit": "47bb5b938659e56a6376ec1f5959ea4065a2cb33",
   "contract_major": 5,
-  "sha256sums_sha256": "822de9bf35d10680da3e71c631b6b970fd4d9cef60bf78056510e66d38cd9799"
+  "sha256sums_sha256": "b480d2cc0da8460ce900b8d8b737d32db823172d14cad3754da0b15befebe675"
 }
