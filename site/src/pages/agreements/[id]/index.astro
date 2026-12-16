@@ -109,7 +109,7 @@ const description = `${title}: ${agreementStatusLabel(a.status).toLowerCase()} $
   markdown={agreementMd(a.id)}
   json={agreementJson(a.id)}
   sourceUrl={sourceUrl(a._source_path)}
-  reportUrl={reportErrorUrl('trade_agreements', a.id, a._name)}
+  reportUrl={reportErrorUrl(a.id, a._name)}
   jsonld={agreementLd(a)}
 >
   <section class="container page-head">
