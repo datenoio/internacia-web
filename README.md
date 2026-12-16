@@ -15,7 +15,8 @@ v5.1.0) with its maps: coverage on agreement cards, trading partners on country 
 agreements by year. Since data v5.4.0, cards show the earlier membership periods of re-admitted
 members, and the membership charts count them. Latest release:
 [v1.1.0](https://github.com/datenoio/internacia-web/releases/tag/v1.1.0), built from
-internacia-db v5.4.0. Next: interface translations (M3b).
+internacia-db v5.4.0. The interface is in English only: interface translations (M3b) were
+dropped on 2026-12-16 (SPEC §9.3); entity names still appear in every language the data has.
 Address: <https://internacia.io/> (the old <https://datenoio.github.io/internacia-web/> redirects there).
 
 - Specification: [docs/SPEC.md](docs/SPEC.md)

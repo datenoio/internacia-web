@@ -22,9 +22,10 @@ and beneficiary roles) and adds provisional application, sub-schemes and instrum
 (contract 5.3) adds the DESTA and EDIT catalogue IDs of agreements (`desta_id`, `edit_uuid`) and
 former AGOA and GSP+ beneficiaries: 1,775 intblocks. Data v5.4.0 (contract 5.4) adds DATE columns
 derived from the partial date strings, earlier membership periods of re-admitted members and an
-`entity_names` lookup table: 5,384 agreements. Next are
-interface translations (M3b)
-([SPEC §13](docs/SPEC.md#13-milestones)). Since 2026-11-23 a dedicated server serves the site
+`entity_names` lookup table: 5,384 agreements. The interface stays in English: interface
+translations (M3b) were dropped on 2026-12-16
+([SPEC §9.3](docs/SPEC.md#93-language)); do not add `/{lang}/` pages or a message catalog.
+Entity names still appear in every language the data has. Since 2026-11-23 a dedicated server serves the site
 ([SPEC §11.4](docs/SPEC.md#114-dedicated-server-ax42)); GitHub Pages still deploys every build as the fallback.
 
 ## Rules
