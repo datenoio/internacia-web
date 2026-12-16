@@ -122,7 +122,19 @@ jobs:
       - name: Install Chromium for the audit
         if: steps.update.outputs.tag != ''
         working-directory: site
-        run: npx playwright install --with-deps chromium
+        # --with-deps runs apt-get update. The runner image lists packages.microsoft.com, which
+        # answered 403 on 2026-12-16 and failed the step; Chromium's libraries come from the
+        # Ubuntu archive, so such sources are dropped first. Three attempts cover a mirror outage.
+        run: |
+          for f in /etc/apt/sources.list.d/*; do
+            if [ -f "$f" ] && grep -q 'packages.microsoft.com' "$f"; then sudo rm -f "$f"; fi
+          done
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then exit 0; fi
+            echo "::warning::playwright install failed (attempt $attempt of 3)"
+            sleep 30
+          done
+          exit 1
 
       - name: Audit accessibility and performance (axe, Lighthouse)
         id: audit

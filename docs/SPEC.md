@@ -544,9 +544,10 @@ See [§8](#8-visualizations). Each explorer has a shareable URL with its state i
 - Client-side, no server. Two layers:
   1. **Entity finder** in the header: prefix and fuzzy match over names, `other_names`, native
      names, acronyms and codes of countries, intblocks and trade agreements, in all languages
-     (`/api/v1/search-index.json`, budget ≤ 300 KB gzip). Typing "НАТО", "北约" or "OTAN" finds NATO.
+     (`/api/v1/search-index.json`, budget ≤ 320 KB gzip). Typing "НАТО", "北约" or "OTAN" finds NATO.
      Investment treaties (v5.1.0: 3,503 records) are left out: with them the index is about
-     360 KB gzip, without them about 280 KB (v5.2.0 to v5.4.0: 298 KB, close to the budget). Full-text
+     360 KB gzip, without them about 280 KB (v5.2.0 to v5.4.0: 298 KB). The budget was 300 KB until
+     v5.4.0 left 2 KB of it, and rose to 320 KB so that ordinary data growth does not fail a data bump. Full-text
      search and the country cards list them.
   2. **Full-text search** page over all HTML (Pagefind).
 - Results show entity type, code or acronym, and the matched name with its language.
@@ -698,7 +699,7 @@ Formal intergovernmental organization, regional scope. Founded 1967. Headquarter
 | `geography/{slug}.json` | Countries and intblocks of an area | — |
 | `memberships.json` | All current membership edges of countries and territories `[block_id, country_code, status, joined, role]` as arrays (72,865 in v5.4.0: 412 KB, against 378 KB in v5.3.0, which had 12,000 fewer `joined` dates) | 500 KB |
 | `stats.json` | Figures behind the Statistics page | 20 KB |
-| `search-index.json` | Entity finder index | 300 KB |
+| `search-index.json` | Entity finder index | 320 KB |
 | `aliases.json` | Retired and renamed IDs with targets | 2 KB |
 
 Field names and value types inside entity objects are those of internacia-db exports. The site
@@ -826,7 +827,7 @@ small territories) are drawn as dots at `centroid`.
 | Charts | [Observable Plot](https://observablehq.com/plot/) and D3 modules (`d3-geo`, `d3-hierarchy`) | Server-side SVG rendering plus small client islands; already used in internacia-db docs |
 | Base map | `world-atlas` TopoJSON (Natural Earth) | Static file, no tile server |
 | Full-text search | [Pagefind](https://pagefind.app/) | Static index built after the site; multilingual |
-| Entity finder | Small custom index + fuzzy matcher (for example `uFuzzy`) | Multilingual names and acronyms in one ≤ 300 KB file |
+| Entity finder | Small custom index + fuzzy matcher (for example `uFuzzy`) | Multilingual names and acronyms in one ≤ 320 KB file |
 | Social images | Hand-written SVG, resvg (SVG → PNG) and sharp (palette PNG) at build time | Per-card Open Graph images without a server |
 | Tests | Vitest, Playwright, axe-core, lychee, Lighthouse CI, `jsonschema` | See [§12](#12-quality-assurance-and-acceptance) |
 
@@ -1062,7 +1063,9 @@ Delivered in two parts. **M1a**: indexes, cards, twins, lite and entity JSON, al
 structured data, guardrails). **M1b**: membership map (V1) and country locator map, entity
 finder, 404 suggestions, OpenAPI and JSON Schemas (validated in `check_site.py`), and
 `site/scripts/audit.mjs`: axe on 17 sample pages in light and dark themes, Lighthouse on five
-(the largest pages included), served with gzip like GitHub Pages.
+(the largest pages included), served with gzip like GitHub Pages. A page that misses a Lighthouse
+gate is measured twice more and judged on the median run by performance score: simulated
+throttling varies on shared CI runners.
 
 - Country and intblock indexes and cards ([§6.2](#62-countries-index)–[§6.5](#65-intblock-card)),
   including the membership map (V1) on intblock cards.

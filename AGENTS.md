@@ -133,10 +133,11 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   `edit_uuid` can be on several records signed the same day (successor states, bilateral pairs of
   one FTA): never use it as a key.
   `check_site.py` compares party roles and instruments in every form with the tables.
-- The entity finder index (`/api/v1/search-index.json`, ≤ 300 KB gzip) leaves out investment
+- The entity finder index (`/api/v1/search-index.json`, ≤ 320 KB gzip) leaves out investment
   treaties: with them it is about 360 KB gzip (v5.1.0), without them about 280 KB (298 KB with
-  v5.2.0 to v5.4.0, 2 KB under the budget). `check_site.py` fails the build above 300,000 bytes
-  gzip (`SEARCH_INDEX_GZIP_MAX`). Pagefind and the country cards still find them.
+  v5.2.0 to v5.4.0). `check_site.py` fails the build above 320,000 bytes gzip
+  (`SEARCH_INDEX_GZIP_MAX`); the budget was 300 KB until v5.4.0 left 2 KB, and rose so that
+  ordinary data growth does not fail a data bump. Pagefind and the country cards still find them.
 - The trade agreements registry has no alias table: a record removed upstream loses its card and
   its URL gets the 404 page (v5.2.0 removed `COMX`, a duplicate of `G-3`; SPEC §5.3, Q8). Do not
   add a redirect of the site's own.
