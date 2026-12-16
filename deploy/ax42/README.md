@@ -10,7 +10,6 @@ repository. They are in the repository variables and in the `ax42` environment.
 | `internacia-receive` | `/usr/local/bin/internacia-receive` | Only command the deploy key may run: `deploy <sha>`, `rollback`, `list` |
 | `setup.sh` | run once as root | Creates `internacia-deploy`, its `authorized_keys`, `/srv/internacia/releases`, installs `internacia-receive` |
 | `caddy/internacia-site.caddy` | `<compose-dir>/caddy/internacia/` | Snippet `internacia_site`: root, headers, 404 |
-| `caddy/next.caddy` | same | `next.internacia.io`, the test address, `noindex` |
 | `caddy/internacia.caddy` | same | `internacia.io` |
 
 `/srv/internacia/current` is a relative symlink to `releases/<UTC time>-<sha>/`. Caddy serves it
@@ -56,7 +55,8 @@ for all its hosts as soon as it loads the config, and keeps retrying the ones th
 
 In Cloudflare, create `next.internacia.io` A and AAAA records to the server, DNS only. Then add
 `import internacia/next.caddy` after the snippet import and reload Caddy. It gets the
-certificate within a minute. Then check:
+certificate within a minute. (`next.caddy` served that host with `import internacia_site` and
+`X-Robots-Tag: noindex, nofollow`; it was removed after the move, see git history.) Then check:
 
 ```bash
 curl -sI https://next.internacia.io/countries/fr.md   # 200, text/markdown; charset=utf-8, access-control-allow-origin: *
@@ -87,7 +87,9 @@ upload is refused, or if the server does not return this build's `index.html` at
    `import internacia/internacia.caddy` and reload Caddy. A reload requests the certificate at
    once (it took 7 s).
 3. Delete the variable `AX42_SITE_HOST`; the job then checks `internacia.io`. Delete the
-   `next.internacia.io` records and `next.caddy`.
+   `next.internacia.io` records and `next.caddy`. Done for the variable and the import
+   (2026-11-23) and for `next.caddy` in the repository and on the server (2026-12-16); the A
+   record of `next.internacia.io` was still in Cloudflare on 2026-12-16.
 4. Keep the Pages deploy until the server has run for a while. Moving back is step 1 in reverse.
    Keep the Pages site published after that too: it redirects `datenoio.github.io/internacia-web/`.
 
