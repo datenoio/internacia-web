@@ -148,6 +148,26 @@ jobs:
           name: github-pages
           path: ${{ runner.temp }}/site
 
+      - name: Checkout the precompress script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: site/scripts/precompress.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      # Brotli files beside the text files, which Caddy's `precompressed br` serves
+      # (deploy/ax42/caddy/internacia-site.caddy). The Pages artifact stays as built.
+      - name: Add Brotli files for the server
+        run: |
+          mkdir "$RUNNER_TEMP/dist"
+          tar -xf "$RUNNER_TEMP/site/artifact.tar" -C "$RUNNER_TEMP/dist"
+          node site/scripts/precompress.mjs "$RUNNER_TEMP/dist"
+
       - name: Upload to the server and make it live
         env:
           AX42_HOST: ${{ vars.AX42_HOST }}
@@ -158,7 +178,8 @@ jobs:
           printf '%s\n' "$AX42_KNOWN_HOSTS" > ~/.ssh/known_hosts
           printf '%s\n' "$AX42_SSH_KEY" > ~/.ssh/ax42
           chmod 600 ~/.ssh/ax42
-          zstd -q -T0 -c "$RUNNER_TEMP/site/artifact.tar" \
+          tar -C "$RUNNER_TEMP/dist" -cf - . \
+            | zstd -q -T0 \
             | ssh -i ~/.ssh/ax42 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
                 "internacia-deploy@$AX42_HOST" deploy "$GITHUB_SHA"
 
