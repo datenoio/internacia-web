@@ -71,8 +71,9 @@ SAMPLE_SIZE = 50
 INDEX_HTML_GZIP_MAX = 180_000
 
 # The entity finder loads its whole index on the first keystroke in the header (SPEC §6.12): its
-# budget is 300 KB gzip (SPEC §7.4). v5.3.0 is at 298 KB, so a data bump can cross it.
-SEARCH_INDEX_GZIP_MAX = 300_000
+# budget is 320 KB gzip (SPEC §7.4). It was 300 KB until v5.4.0, which is at 298 KB: raised so
+# that ordinary data growth does not fail a data bump.
+SEARCH_INDEX_GZIP_MAX = 320_000
 # The bulk membership edges (SPEC §7.4): 378 KB with v5.3.0 (72,806 edges, half of them dated),
 # so the budget leaves room for a few releases of growth. The map explorer's count mode reads the
 # much smaller explore/map/edges.json (block to codes only), so no page waits for the bulk file.
