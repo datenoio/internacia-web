@@ -1026,7 +1026,8 @@ Files are in [`deploy/ax42/`](../deploy/ax42/); the steps are in its README.
 - **State (2026-11-23).** The server serves `internacia.io` over IPv4 and IPv6 from 21:30 CET,
   with a Let's Encrypt certificate. The first workflow deploy (`dc4818b`: 34,882 files, 462 MB)
   passed, and the server returned the same files as Pages. The test address `next.internacia.io` is
-  gone from Caddy. The former address `datenoio.github.io/internacia-web/` still redirects.
+  gone from Caddy, and its `next.caddy` from the repository and the server (2026-12-16). The former
+  address `datenoio.github.io/internacia-web/` still redirects.
 
 ## 12. Quality assurance and acceptance
 
