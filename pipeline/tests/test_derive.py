@@ -467,3 +467,24 @@ def test_trade_partners():
         for p in rows:
             back = rel(p["code"])[code]
             assert back == (p["relation"], flip.get(p["preferences"], p["preferences"]), p["agreements"])
+
+
+def test_prior_periods_reach_roster_and_country_rows_oldest_first():
+    release = make_release()
+    eu = next(b for b in release.intblocks if b["id"] == "EU")
+    fr = next(i for i in eu["includes"] if i["id"] == "FR")
+    fr["prior_periods"] = [
+        {"joined": "1990", "left": "1995"},
+        {"joined": "1958-01-01", "left": "1966", "note": "Left the council."},
+    ]
+    expected = [
+        {"joined": "1958-01-01", "left": "1966", "note": "Left the council."},
+        {"joined": "1990", "left": "1995", "note": None},
+    ]
+    roster = {r["id"]: r for r in next(b for b in derive_blocks(release, {}, {}) if b["id"] == "EU")["_roster"]}
+    assert roster["FR"]["prior_periods"] == expected
+    assert "prior_periods" not in roster["DE"]  # only re-admitted members carry the key
+    countries = {c["code"]: c for c in derive_countries(release, {}, {})}
+    rows = {m["block_id"]: m for m in countries["FR"]["_memberships"]}
+    assert rows["EU"]["prior_periods"] == expected
+    assert "prior_periods" not in rows["WEU"]

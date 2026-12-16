@@ -249,8 +249,9 @@ The site's data code must follow them.
   earlier periods of re-admitted members (48 in 18 intblocks, such as Greece in the Council of
   Europe, 1949-1970), the views `membership_periods` and `membership_history`, the table macro
   `memberships_as_of`, and `entity_names` (24,759 names for lookup). The intblocks export carries
-  the earlier periods as `includes[].prior_periods` (`joined`, `left`, `note`), which the block
-  JSON passes through like any export field; no card shows them yet. Data: 75 more agreements,
+  the earlier periods as `includes[].prior_periods` (`joined`, `left`, `note`): the block and
+  country cards show them on the member's row (§6.3, §6.5), and `check_site.py` compares every
+  form with the `membership_prior_periods` table. Data: 75 more agreements,
   all of China (74 trade relations agreements from the PRC MFA treaty database, 413 to 487, and a
   China-Egypt framework agreement), 12,092 more `joined` dates and 58 more `left` dates on
   membership edges.
@@ -390,6 +391,10 @@ the header sticks to the top of the window (also on the intblock card).
      from the acronym), status label, route role (pipelines and corridors; the column appears only
      when used), joined, left. Under the table, the definitions of the statuses it uses (from
      `includes_status.yaml`), which are also each status cell's tooltip.
+   - A re-admitted member's earlier periods (contract 5.4) under the block name, one line each:
+     "Earlier period: 1949-08-09 to 1970-12-31", then the period's note. The Markdown twin adds
+     an "Earlier periods" column when a table has any, and the JSON row a `prior_periods` array
+     (`joined`, `left`, `note`, oldest first), only on those rows.
    - Filter by status and block type; search within the list.
    - Former memberships in a separate, collapsed list.
    - Mini chart: memberships by block type.
@@ -457,8 +462,11 @@ the header sticks to the top of the window (also on the intblock card).
    Small or point-like territories are drawn as dots at their centroid.
 5. **Roster**: table of every `includes[]` entry — country or intblock (link), status, route role
    (pipelines and corridors; the column appears only when used), joined, left. Filters by status.
-   Under the table, the definitions of the statuses it uses, also each status cell's tooltip. Download the roster as CSV (`/blocks/{id}/members.csv`, every entry
-   with a `current` column) and JSON (the card's JSON, `_roster`). Hovering a row highlights its
+   A re-admitted member's earlier periods (contract 5.4) appear under its name as on the country
+   card, in an "Earlier periods" column of the Markdown twin and in `prior_periods` of the JSON
+   row. Under the table, the definitions of the statuses it uses, also each status cell's tooltip. Download the roster as CSV (`/blocks/{id}/members.csv`, every entry
+   with a `current` column; `role` and then `prior_periods` last, written as on the card) and JSON
+   (the card's JSON, `_roster`). Hovering a row highlights its
    country on the map, and the other way round.
    When `membership_applicability = not_applicable`, show the explanation instead of an empty table.
 6. **Membership over time** (when at least 30 % of entries have `joined`): step chart of the number
@@ -1019,6 +1027,7 @@ The build fails when any of these checks fails.
 | Count parity | Country cards = rows in `countries` (256 in v5.4.0); intblock cards = rows in `intblocks` (1,775); trade agreement cards = rows in `trade_agreements` (5,384); type pages = 83; topic pages = distinct topic keys |
 | Roster parity | For every intblock, the number of current members on the card = rows in `current_memberships` for it; the edges of `memberships.json` and `/explore/map/edges.json` = the view's country and territory rows |
 | Twin parity | For a sample of 50 entities (and all featured ones), HTML, Markdown and JSON carry the same codes, names, statuses and dates; for every entity, route roles (HTML, Markdown, JSON, CSV) and border status (HTML, Markdown, JSON) agree |
+| Earlier periods | Every row of `membership_prior_periods` (contract 5.4) is on its member's row on the intblock card and the country card, in both Markdown twins, both JSON twins (`prior_periods`) and the members CSV, and no other row carries one |
 | Trade agreements | For every agreement, the parties in HTML, Markdown and JSON = its `party` rows in `trade_agreement_parties`, their grantor and beneficiary roles = the table's `role`, and its instruments = its rows in `trade_agreement_instruments` (contract 5.1); its coverage map (V11) = the view's countries and the former country parties on the base map; for every country, its trade agreements (with `via`) in HTML and JSON, and their IDs in Markdown, = its rows in `country_trade_agreements`, with the view's `role` in JSON and in the HTML kind filter; its trading partners (V12) are the same in HTML, Markdown, JSON and on the map, each through agreements that cover both countries, and the relation holds both ways; `/explore/agreements/` (V13) lists every agreement with a signing date once |
 | JSON validity | Every `/api/v1/` file validates against its schema in `/api/v1/schemas/` and against `openapi.json` |
 | Links | No broken internal links (lychee, offline mode); external links checked weekly, not on every build |

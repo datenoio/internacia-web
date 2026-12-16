@@ -42,6 +42,17 @@ const indicator = {
 
 const idValue = { type: 'object', required: ['id', 'value'], properties: { id: str, value: str } };
 
+const priorPeriods: Schema = {
+  type: 'array',
+  description: 'Contract 5.4, includes[].prior_periods: earlier periods of a re-admitted member, oldest first. Present only when there are any.',
+  items: {
+    type: 'object',
+    required: ['joined', 'left', 'note'],
+    properties: { joined: strOrNull, left: strOrNull, note: strOrNull },
+    additionalProperties: false,
+  },
+};
+
 const membership: Schema = {
   type: 'object',
   required: ['block_id', 'block_name', 'blocktype', 'status', 'current'],
@@ -57,6 +68,7 @@ const membership: Schema = {
     role: { ...strOrNull, description: 'includes[].role: origin, transit, destination (pipelines) or terminal, transit (corridors); open enum. Null elsewhere.' },
     note: strOrNull,
     current: bool,
+    prior_periods: priorPeriods,
   },
   additionalProperties: false,
 };
@@ -76,6 +88,7 @@ const rosterEntry: Schema = {
     current: bool,
     link: { enum: ['country', 'block', null], description: 'Which card the entry links to, if any. historical-country entries never link.' },
     flag_emoji: strOrNull,
+    prior_periods: priorPeriods,
   },
   additionalProperties: false,
 };

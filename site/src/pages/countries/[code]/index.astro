@@ -14,6 +14,7 @@ import {
   enumLabel,
   nativeNameList,
   num,
+  priorPeriodText,
   roleDescription,
   roleLabel,
   statusDeprecated,
@@ -261,6 +262,7 @@ const toc = c
                             {m.acronym && <span class="muted"> ({m.acronym})</span>}
                             {m.block_id !== m.acronym && <code class="inline-id">{m.block_id}</code>}
                             {m.note && <div class="muted small">{m.note}</div>}
+                            {m.prior_periods?.map((p) => <div class="muted small">Earlier period: {priorPeriodText(p)}</div>)}
                           </td>
                           <td>
                             {statusLabel(m.status)}
@@ -301,6 +303,7 @@ const toc = c
                           {m.block_id !== m.acronym && <code class="inline-id">{m.block_id}</code>}
                           {m.block_status === 'historical' && <span class="muted small"> (historical)</span>}
                           {m.note && <div class="muted small">{m.note}</div>}
+                          {m.prior_periods?.map((p) => <div class="muted small">Earlier period: {priorPeriodText(p)}</div>)}
                         </td>
                         <td>
                           {statusLabel(m.status)}
