@@ -126,12 +126,28 @@ def _group_similar(rows: list[dict], key: str, names: dict[str, str], extra=None
     return grouped
 
 
-def load_releases(cache_dir: Path) -> list[dict]:
-    """Release list fetched by fetch.py (metadata only); empty if it could not be fetched."""
+def _version(tag: str) -> tuple[int, ...] | None:
+    """(major, minor, patch) of a vX.Y.Z tag; None for any other tag."""
+    parts = tag.removeprefix("v").split(".")
+    return tuple(int(p) for p in parts) if len(parts) == 3 and all(p.isdigit() for p in parts) else None
+
+
+def load_releases(cache_dir: Path, data: dict) -> list[dict]:
+    """Releases for the Atom feed (SPEC §7.6), newest first, up to the pinned one.
+
+    fetch.py saves the GitHub release list (metadata only), which may also hold releases newer than
+    the pinned one, or be missing when the API did not answer. Newer releases are dropped: the feed
+    lists what the site has published. The pinned release is always there, from the lock file if
+    the list lacks it, so the feed never comes out empty.
+    """
     path = cache_dir / "releases.json"
-    if not path.exists():
-        return []
-    return json.loads(path.read_text(encoding="utf-8"))
+    listed = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    pinned = _version(data["tag"])
+    keep = [r for r in listed if pinned is None or (_version(r["tag"]) or pinned) <= pinned]
+    if not any(r["tag"] == data["tag"] for r in keep):
+        entry = {"tag": data["tag"], "name": data["tag"], "published_at": data["build_date"], "url": data["release_url"], "body": ""}
+        keep = [entry, *keep]
+    return keep
 
 
 def write_json(path: Path, data) -> None:
@@ -213,7 +229,7 @@ def build(lock: Lock, cache_root: Path, out_dir: Path) -> dict:
     write_json(out_dir / "topics.json", derive_topics(release, blocks))
     write_json(out_dir / "geography.json", derive_geography(countries, blocks))
     write_json(out_dir / "stats.json", derive_stats(release, blocks))
-    write_json(out_dir / "releases.json", load_releases(cache_dir))
+    write_json(out_dir / "releases.json", load_releases(cache_dir, meta["data"]))
     return meta
 
 

@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 import fetch
-from fetch import FetchError, contract_major, fetch_assets, parse_sha256sums
+from fetch import FetchError, contract_major, fetch_assets, fetch_release_list, parse_sha256sums
 
 
 def _sha(data: bytes) -> str:
@@ -105,3 +105,34 @@ def test_fetch_assets_rejects_other_contract_major(release):
     lock = replace(release["lock"], contract_major=6)
     with pytest.raises(FetchError, match="supports MAJOR 6"):
         fetch_assets(lock, release["dest"], log=lambda *_: None)
+
+
+class _Response:
+    def __init__(self, body):
+        self.body = body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def read(self):
+        return self.body
+
+
+@pytest.mark.parametrize(("failures", "written"), [(2, True), (3, False)])
+def test_fetch_release_list_retries(tmp_path, monkeypatch, lock, failures, written):
+    calls = []
+
+    def fake_urlopen(request, timeout):
+        calls.append(request.full_url)
+        if len(calls) <= failures:
+            raise fetch.urllib.error.URLError("timed out")
+        return _Response(json.dumps([{"tag_name": "v5.0.0", "html_url": "u", "draft": False, "prerelease": False}]).encode())
+
+    monkeypatch.setattr(fetch.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(fetch.time, "sleep", lambda _: None)
+    fetch_release_list(lock, tmp_path, log=lambda *_: None)
+    assert len(calls) == min(failures + 1, fetch.RETRIES)
+    assert (tmp_path / "releases.json").exists() is written

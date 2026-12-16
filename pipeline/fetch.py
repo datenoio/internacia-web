@@ -180,19 +180,24 @@ def fetch_source(lock: Lock, source_dir: Path, log=print) -> str:
 
 
 def fetch_release_list(lock: Lock, target: Path, log=print) -> None:
-    """Release names and dates for the Atom feed (SPEC §7.6). Metadata only, not verified; a
-    failure leaves the previous list (or none) and never fails the build."""
+    """Release names and dates for the Atom feed (SPEC §7.6). Metadata only, not verified. Tried
+    RETRIES times; a failure leaves the previous list (or none) and never fails the build:
+    build_data.py then lists the pinned release alone."""
     url = f"https://api.github.com/repos/{lock.repository}/releases?per_page=100"
     headers = {"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
     token = os.environ.get("GITHUB_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT_S) as resp:
-            releases = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as exc:
-        log(f"  skipped  release list ({exc})")
-        return
+    for attempt in range(1, RETRIES + 1):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT_S) as resp:
+                releases = json.loads(resp.read().decode("utf-8"))
+            break
+        except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as exc:
+            if attempt == RETRIES:
+                log(f"  skipped  release list ({exc})")
+                return
+            time.sleep(2 * attempt)
     keep = [
         {"tag": r["tag_name"], "name": r.get("name") or r["tag_name"], "published_at": r.get("published_at"), "url": r.get("html_url"), "body": (r.get("body") or "")[:2000]}
         for r in releases

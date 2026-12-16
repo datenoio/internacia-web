@@ -82,7 +82,7 @@ Assets used:
 
 | Asset | Use |
 |-------|-----|
-| `internacia.duckdb` | Main query source: tables `countries`, `intblocks`, `blocktypes`, `memberships`, `border_status` (from v4.1.0), `trade_agreements` and `trade_agreement_parties` (from v5.0.0), `trade_agreement_instruments` (from v5.1.0), `membership_prior_periods` and `entity_names` (from v5.4.0), `_meta`, alias tables; views `current_memberships`, `country_trade_agreements` (from v5.0.0), `membership_periods` and `membership_history` (from v5.4.0), `country_currencies`, `country_languages`, `country_timezones`. The trade agreements registry is read from DuckDB: its JSONL exports carry the same columns, less the derived date columns of contract 5.4. The pipeline applies the rule of the `country_borders` view (v4.1.0) to `border_status`, whose rows carry the note, dates and sources, and fails if the result differs from the view. The view runs on DuckDB 1.5.4 (`min_duckdb`) from v4.3.0; before, it needed DuckDB 2.0 |
+| `internacia.duckdb` | Main query source: tables `countries`, `intblocks`, `blocktypes`, `memberships`, `border_status` (from v4.1.0), `trade_agreements` and `trade_agreement_parties` (from v5.0.0), `trade_agreement_instruments` (from v5.1.0), `membership_prior_periods` (from v5.4.0), `_meta`, alias tables; views `current_memberships`, `country_trade_agreements` (from v5.0.0). Not read (decided on 2026-12-16): the views `country_currencies`, `country_languages` and `country_timezones` repeat the `currencies`, `languages` and `timezones` fields of the countries export, which the country card shows, and matter only if the site gets currency or language pages; `attribute_intblock_migrations` maps the 48 attribute IDs retired in internacia-db 2.0.0 (such as `DVD_1` and `ATSC`) to country fields, and this site started at v3.1.0, so those IDs never had a page and need no redirect; `entity_names`, the views `membership_periods` and `membership_history` and the macro `memberships_as_of` (from v5.4.0) are not used yet. The trade agreements registry is read from DuckDB: its JSONL exports carry the same columns, less the derived date columns of contract 5.4. The pipeline applies the rule of the `country_borders` view (v4.1.0) to `border_status`, whose rows carry the note, dates and sources, and fails if the result differs from the view. The view runs on DuckDB 1.5.4 (`min_duckdb`) from v4.3.0; before, it needed DuckDB 2.0 |
 | `countries.jsonl.zst`, `intblocks.jsonl.zst` | Entity records as cards and JSON twins show them, with every field, including those exported to full JSON only (`suborganizations`, `founding_members`, `membership_applicability`, `notes`, `recognition_status`, `previous_names`, `official_documents`, `social_media`, `secretariat`). Intblock rosters come from `includes[]`: the `memberships` table leaves out organization members |
 | `contract.json` | Contract version check, enum values, deprecated enum values (`deprecated[]`), table schemas |
 | `SHA256SUMS` | Integrity check of every downloaded asset |
@@ -344,9 +344,12 @@ All paths end with a slash for HTML. Machine twins use the same slug with an ext
 - An intblock alias with `reason = moved` and `target_dataset = trade_agreements` (v5.0.0) redirects
   to the trade agreement card of the same ID (`/blocks/uskr/` → `/agreements/uskr/`); its JSON
   alias document names the agreement document.
-- GitHub Pages cannot send HTTP 301. This is a known limitation; the canonical link carries the
-  signal for search engines. The dedicated server ([§11.4](#114-dedicated-server-ax42)) could send
-  301; the redirect pages stay until its configuration takes the aliases over.
+- GitHub Pages cannot send HTTP 301, and the dedicated server ([§11.4](#114-dedicated-server-ax42))
+  does not either: decided on 2026-12-16. The redirect pages stay: they are `noindex, nofollow`,
+  their canonical link names the target, and they are not in the sitemap, so search engines index
+  the target. There are few of them (v5.4.0: 40 redirects, 1 retired and 1 disambiguation page),
+  and a 301 would need the shared Caddy to reload with a generated map on every data release that
+  changes an alias.
 
 ## 6. Page specifications
 
@@ -736,11 +739,16 @@ Google Dataset Search.
 
 - `sitemap.xml` (index) with sub-sitemaps per section; `lastmod` is the build date of the data
   release, not the site build time. internacia-db does not publish per-record change dates; when
-  it does, `lastmod` switches to them.
+  it does, `lastmod` switches to them. `last_verified` of intblocks and agreements is not one:
+  it is the date a record was checked, not changed, and a country card is also built from the
+  records of its intblocks and agreements (decided on 2026-12-16).
 - `robots.txt` allows all crawlers, including AI crawlers, and points to the sitemap and
   `llms.txt` (policy confirmed with the owner, see [§15](#15-open-questions)).
-- `/feed.xml` (Atom): one entry per published data version. The entry of the release the site is
-  built from carries its record counts; the others carry the first line of their release notes.
+- `/feed.xml` (Atom): one entry per published data version, up to the release the site is built
+  from: newer releases are not on the site yet, so the feed leaves them out. The entry of the
+  release the site is built from carries its record counts; the others carry the first line of
+  their release notes. The list comes from the GitHub API (three attempts); when the API does
+  not answer, the feed lists the pinned release alone, from the lock file.
   Counts of added, removed and changed records need per-release diffs, which internacia-db does
   not publish (decision in M2a, §13).
 - Open Graph and Twitter card tags on every page. Cards get a generated social image (name,
@@ -836,7 +844,7 @@ small territories) are drawn as dots at `centroid`.
 | Full-text search | [Pagefind](https://pagefind.app/) | Static index built after the site; multilingual |
 | Entity finder | Small custom index + fuzzy matcher (for example `uFuzzy`) | Multilingual names and acronyms in one ≤ 320 KB file |
 | Social images | Hand-written SVG, resvg (SVG → PNG) and sharp (palette PNG) at build time | Per-card Open Graph images without a server |
-| Tests | Vitest, Playwright, axe-core, lychee, Lighthouse CI, `jsonschema` | See [§12](#12-quality-assurance-and-acceptance) |
+| Tests | `check_site.py` (with `jsonschema`), pytest, Playwright with axe-core, Lighthouse, `astro check` | See [§12](#12-quality-assurance-and-acceptance) |
 
 The data stage writes JSON; the site stage reads only that JSON. The site never opens DuckDB.
 This keeps the two stages testable on their own.
@@ -1046,10 +1054,10 @@ The build fails when any of these checks fails.
 | Earlier periods | Every row of `membership_prior_periods` (contract 5.4) is on its member's row on the intblock card and the country card, in both Markdown twins, both JSON twins (`prior_periods`) and the members CSV, and no other row carries one |
 | Trade agreements | For every agreement, the parties in HTML, Markdown and JSON = its `party` rows in `trade_agreement_parties`, their grantor and beneficiary roles = the table's `role`, and its instruments = its rows in `trade_agreement_instruments` (contract 5.1); its coverage map (V11) = the view's countries and the former country parties on the base map; for every country, its trade agreements (with `via`) in HTML and JSON, and their IDs in Markdown, = its rows in `country_trade_agreements`, with the view's `role` in JSON and in the HTML kind filter; its trading partners (V12) are the same in HTML, Markdown, JSON and on the map, each through agreements that cover both countries, and the relation holds both ways; `/explore/agreements/` (V13) lists every agreement with a signing date once |
 | JSON validity | Every `/api/v1/` file validates against its schema in `/api/v1/schemas/` and against `openapi.json` |
-| Links | No broken internal links (lychee, offline mode); external links checked weekly, not on every build |
+| Links | No broken internal links (`check_site.py`). External links are not checked by the site: almost all of them (35,458 URLs on 1,899 hosts in v5.4.0) come from the data, and internacia-db checks those weekly (`link-validation.yml`); the site's own are few and fixed in the templates (licence, GitHub, Dateno). Decided on 2026-12-16 |
 | Redirects | Every non-disambiguated alias has a redirect page that points to an existing page in its target section (a `moved` intblock ID: an agreement card) |
 | Accessibility | axe-core finds no serious or critical issues on the sample pages |
-| Performance | Lighthouse CI meets [§10.4](#104-performance-budgets) on sample pages; the trade agreements index HTML, the entity finder index (`search-index.json`, §7.4) and the membership edges (`memberships.json`, `/explore/map/edges.json`) stay within their gzip budgets |
+| Performance | Lighthouse meets [§10.4](#104-performance-budgets) on sample pages; the trade agreements index HTML, the entity finder index (`search-index.json`, §7.4) and the membership edges (`memberships.json`, `/explore/map/edges.json`) stay within their gzip budgets |
 | Types | `astro check` finds no type errors in `.ts` and `.astro` files |
 | Structured data | JSON-LD on sample pages parses and matches the expected types |
 | Guardrails | No page or JSON contains fields that internacia-db does not export, except `_`-prefixed derived fields |
