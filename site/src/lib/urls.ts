@@ -32,7 +32,9 @@ export const REPO_SITE = 'https://github.com/datenoio/internacia-web';
 
 export const sourceUrl = (sourcePath: string) => `${REPO_DATA}/blob/${meta.data.tag}/${sourcePath}`;
 
-export function reportErrorUrl(dataset: 'countries' | 'intblocks' | 'trade_agreements', id: string, name: string): string {
+// Opens internacia-db's data_error form with the title and record ID filled in; the reporter picks
+// the Dataset dropdown (its options have no trade agreements entry).
+export function reportErrorUrl(id: string, name: string): string {
   const params = new URLSearchParams({
     template: 'data_error.yml',
     title: `[data] ${id}: ${name}`,

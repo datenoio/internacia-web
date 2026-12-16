@@ -239,7 +239,8 @@ if (RUN_LH) {
       );
     }
   } finally {
-    await chrome.kill();
+    // chrome-launcher 1.x kills the process synchronously.
+    chrome.kill();
   }
 }
 

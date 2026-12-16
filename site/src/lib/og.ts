@@ -1,7 +1,6 @@
 // Social images (SPEC §7.6): 1200×630 PNG per card, built at build time. The SVG is written by
 // hand and rendered with resvg (Inter, OFL-1.1, from @expo-google-fonts/inter), then reduced to
 // a small palette with sharp so 1,500 images stay around 30 KB each.
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Resvg } from '@resvg/resvg-js';
 import sharp from 'sharp';

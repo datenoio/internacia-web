@@ -11,18 +11,24 @@ pages (M2a) and explorers: membership map, accession and founding timelines, hea
 comparisons and hierarchy (M2b), full-text search and social images (M2c), embeddable widgets
 for other sites (M3a), the site's own domain (M3c), and the internacia-db trade agreements
 registry (data v5.0.0; investment treaties, preference scheme roles and instruments from
-v5.1.0). Next: interface translations (M3b).
+v5.1.0) with its maps: coverage on agreement cards, trading partners on country cards and
+agreements by year. Since data v5.4.0, cards show the earlier membership periods of re-admitted
+members, and the membership charts count them. Latest release:
+[v1.1.0](https://github.com/datenoio/internacia-web/releases/tag/v1.1.0), built from
+internacia-db v5.4.0. Next: interface translations (M3b).
 Address: <https://internacia.io/> (the old <https://datenoio.github.io/internacia-web/> redirects there).
 
 - Specification: [docs/SPEC.md](docs/SPEC.md)
 - Guide for AI coding agents: [AGENTS.md](AGENTS.md)
 
-## What the site will offer
+## What the site offers
 
 - A card for every country and territory (256), organization or grouping (1,775), trade agreement
   (5,384), block type (83) and topic (154) in internacia-db.
 - Membership maps, accession and founding timelines, a headquarters map, organization comparison
   and hierarchy views, and a statistics and coverage page.
+- Trade agreement maps: the countries an agreement covers, each country's trading partners, and
+  agreements by year of signing.
 - A Markdown and a JSON twin for every card, a static JSON API with an OpenAPI description,
   `llms.txt`, and schema.org JSON-LD.
 - Widgets for other sites: the membership map of an organization and the memberships of a
