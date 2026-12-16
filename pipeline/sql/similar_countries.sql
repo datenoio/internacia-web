@@ -17,7 +17,9 @@ SELECT
     p.code,
     p.other,
     p.shared,
-    round(p.shared / (na.total + nb.total - p.shared), 4) AS jaccard
+    -- Rounded half up in integer arithmetic: DuckDB 1.5 and 2.0 round a DOUBLE that falls on a
+    -- tie differently (round(97 / 160, 4) is 0.6063 on 1.5.4, 0.6062 on 2.0.1).
+    (p.shared * 20000 + (na.total + nb.total - p.shared)) // (2 * (na.total + nb.total - p.shared)) / 10000 AS jaccard
 FROM pairs AS p
 JOIN n AS na ON na.code = p.code
 JOIN n AS nb ON nb.code = p.other
