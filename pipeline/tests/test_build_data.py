@@ -3,7 +3,7 @@ import json
 import duckdb
 import pytest
 
-from build_data import BuildError, build_meta, check_duckdb_version
+from build_data import BuildError, build_meta, check_duckdb_version, load_releases
 
 META_ROW = "('{name}', '{version}', '2026-10-22T11:26:42Z', '{commit}', {rows}, 'hash', 'CC-BY-4.0', '{contract}')"
 
@@ -103,3 +103,24 @@ def test_jaccard_rounds_ties_half_up(sql_name):
     con.executemany("INSERT INTO current_memberships VALUES (?, ?, 'country')", rows)
     got = {(r.get("id") or r.get("code"), r["other"]): r["jaccard"] for r in query_rows(con, sql_name)}
     assert got[("A", "B")] == 0.6063
+
+
+PINNED = {"tag": "v5.3.0", "build_date": "2026-12-01T10:00:00Z", "release_url": "https://example.org/releases/tag/v5.3.0"}
+
+
+def _listed(*tags):
+    return [{"tag": t, "name": t, "published_at": "2026-12-01T12:00:00Z", "url": f"u/{t}", "body": "notes"} for t in tags]
+
+
+def test_load_releases_drops_newer_than_pinned(tmp_path):
+    (tmp_path / "releases.json").write_text(json.dumps(_listed("v5.4.0", "v5.3.0", "v5.2.10", "v5.10.0")))
+    assert [r["tag"] for r in load_releases(tmp_path, PINNED)] == ["v5.3.0", "v5.2.10"]
+
+
+@pytest.mark.parametrize("listed", [None, [], _listed("v5.4.0", "v5.2.0")])
+def test_load_releases_keeps_pinned_entry(tmp_path, listed):
+    if listed is not None:
+        (tmp_path / "releases.json").write_text(json.dumps(listed))
+    got = load_releases(tmp_path, PINNED)
+    assert got[0] == {"tag": "v5.3.0", "name": "v5.3.0", "published_at": PINNED["build_date"], "url": PINNED["release_url"], "body": ""}
+    assert [r["tag"] for r in got[1:]] == (["v5.2.0"] if listed else [])

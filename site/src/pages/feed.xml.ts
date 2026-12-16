@@ -5,7 +5,7 @@ import { meta } from '../lib/meta';
 import { absolute, path } from '../lib/urls';
 
 // Atom feed of internacia-db data releases (SPEC §7.6). The release the site is built from carries
-// its record counts.
+// its record counts; build_data.py lists releases up to the pinned one (SPEC §7.6).
 // Quotes too: release URLs from the GitHub API go into href attributes.
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
