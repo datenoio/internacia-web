@@ -250,8 +250,9 @@ The site's data code must follow them.
   Europe, 1949-1970), the views `membership_periods` and `membership_history`, the table macro
   `memberships_as_of`, and `entity_names` (24,759 names for lookup). The intblocks export carries
   the earlier periods as `includes[].prior_periods` (`joined`, `left`, `note`): the block and
-  country cards show them on the member's row (§6.3, §6.5), and `check_site.py` compares every
-  form with the `membership_prior_periods` table. Data: 75 more agreements,
+  country cards show them on the member's row (§6.3, §6.5), the membership charts count them
+  (§6.5 item 6, V3), and `check_site.py` compares every form with the
+  `membership_prior_periods` table. Data: 75 more agreements,
   all of China (74 trade relations agreements from the PRC MFA treaty database, 413 to 487, and a
   China-Egypt framework agreement), 12,092 more `joined` dates and 58 more `left` dates on
   membership edges.
@@ -471,7 +472,9 @@ the header sticks to the top of the window (also on the intblock card).
    When `membership_applicability = not_applicable`, show the explanation instead of an empty table.
 6. **Membership over time** (when at least 30 % of entries have `joined`): step chart of the number
    of members by year, plus an animated map (play button) of accession waves. State how many
-   entries lack a date.
+   entries lack a date. The earlier periods of re-admitted members (contract 5.4) are counted, and
+   the caption says how many members have them: Greece counts in the Council of Europe from 1949
+   to 1969 and again from 1974. A member that left in a year is not counted in that year.
 7. **Structure**: parent organization(s) (`partof`), suborganizations, predecessor and successor
    chain, previous names with periods.
    Next to it, **Institutional design** (when `institutional_design` is set): mandate, decision
@@ -758,7 +761,7 @@ Each chart has a caption, a legend, a "data behind this chart" table and a downl
 |---|------|-------|------|------|-------------|
 | V1 | Membership map | Block card; `/explore/map/` | `current_memberships` + status | World choropleth by status; dots for small territories; zoomed to the members when they cover part of the world, with a switch to the whole world | Pick any block; hover shows status and joined date; switch to "former members" |
 | V2 | Memberships per country | Home; `/explore/map/?mode=count` | Count of current memberships per country | Choropleth, sequential scale | Filter by block type or scope category; click opens country card |
-| V3 | Accession timeline | Block card; `/explore/timeline/` | `joined` / `left` | Step chart of member count; animated map, side by side on wide screens | Play, pause, scrub by year |
+| V3 | Accession timeline | Block card; `/explore/timeline/` | `joined` / `left`, earlier periods (`prior_periods`) | Step chart of member count; animated map, side by side on wide screens; the table lists every year in which a member joined or left | Play, pause, scrub by year |
 | V4 | Founding timeline | `/explore/founded/`; type pages | `founded`, `dissolved` | Histogram by decade, stacked by block type or scope | Brush a period to list intblocks |
 | V5 | Headquarters map | `/explore/headquarters/` | `headquarters.coordinates` | Point map with clustering by city | Click a cluster to list its organizations by block type in a panel beside the map (`?city=`) |
 | V6 | Compare blocks | `/explore/compare/` | Member sets of 2–6 blocks; population and land area of the members; continents; World Bank income groups (`wbgroup` intblocks) | Profiles side by side; UpSet chart counted in countries, population or land area; overlap map (by combination for 2 blocks, by count for 3–6) and, for 3–6, a small map per block; pairwise overlap matrix; composition by continent and by income group | Add and remove blocks; pick the measure; members only; pick a combination to show it alone on the map and in the table; share URL |

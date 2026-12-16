@@ -24,6 +24,9 @@ Runs after `astro build`. Fails (exit 1) when any check fails:
 - earlier periods   the earlier periods of re-admitted members (contract 5.4) are the release's
                     membership_prior_periods rows, on both cards and in their Markdown and JSON
                     twins and the members CSV
+- membership over time
+                    the members by year on each intblock card that has the chart are counted from
+                    its roster, earlier periods of re-admitted members included
 - JSON validity     every API file parses, carries meta.data_version and matches its JSON Schema
 - internal links    every site-internal href/src points to a built file
 - redirects         every alias page points to an existing card (moved IDs: an agreement card)
@@ -512,6 +515,60 @@ def run(dist: Path, generated: Path, lock_path: Path, cache_root: Path) -> Repor
         if j != periods or not all(f"Earlier period: {s}" in h and s in m for s in spans):
             problems.append(f"country {code}: earlier periods in {bid} differ (JSON, HTML or Markdown)")
     report.check("earlier periods", problems)
+
+    # Membership over time on intblock cards (SPEC §6.5, item 6): members by year from the joining
+    # and leaving years, the earlier periods of re-admitted members included (contract 5.4). The
+    # same counting as site/src/scripts/timeline.ts, which the accession timeline explorer uses too.
+    problems = []
+    build_year = int(json.loads((generated / "meta.json").read_text(encoding="utf-8"))["data"]["build_date"][:4])
+    year = lambda d: int(d[:4]) if d and re.match(r"\d{4}", d) else None
+
+    def member_spans(r: dict) -> list[tuple[int, int | None]] | None:
+        if year(r.get("joined")) is None:
+            return None
+        periods = [*(r.get("prior_periods") or []), {"joined": r["joined"], "left": r.get("left")}]
+        out = []
+        for i, p in enumerate(periods):
+            start, end = year(p["joined"]), year(p["left"])
+            if start is None:
+                continue
+            if end is None and i < len(periods) - 1:
+                end = year(periods[i + 1]["joined"]) or year(r["joined"])
+            out.append((start, end))
+        return out
+
+    charted = readmitted_cards = 0
+    for b in blocks:
+        rows = [r for r in b["_roster"] if r["type"] in ("country", "territory")]
+        dated = sum(1 for r in rows if r.get("joined"))
+        html = (dist / f"blocks/{b['id'].lower()}/index.html").read_text(encoding="utf-8")
+        table = re.search(r'aria-label="Members by year">(.*?)</table>', html, re.S)
+        if not (dated >= 3 and dated >= len(rows) * 0.3):
+            if table:
+                problems.append(f"block {b['id']}: membership chart without enough joining dates")
+            continue
+        spans = [s for s in map(member_spans, rows) if s is not None]
+        first = min(start for s in spans for start, _ in s)
+        series = [
+            (y, sum(1 for s in spans if any(a <= y and (z is None or z > y) for a, z in s)))
+            for y in range(first, build_year + 1)
+        ]
+        expected = [p for i, p in enumerate(series) if i == 0 or p[1] != series[i - 1][1]]
+        shown = [
+            (int(y), int(v.replace(",", "")))
+            for y, v in re.findall(r"<td>(\d{4})</td>\s*<td class=\"num\">([\d,]+)</td>", table.group(1) if table else "")
+        ]
+        readmitted = sum(1 for s in spans if len(s) > 1)
+        if shown != expected:
+            problems.append(f"block {b['id']}: members by year differ from the roster (first difference at "
+                            f"{next((e for e, s in zip(expected + [None], shown + [None]) if e != s), None)})")
+        elif readmitted and "re-admitted member" not in html:
+            problems.append(f"block {b['id']}: the chart does not say it counts {readmitted} earlier memberships")
+        charted += 1
+        readmitted_cards += bool(readmitted)
+    if not readmitted_cards:
+        problems.append(f"no membership chart counts an earlier period ({charted} charts)")
+    report.check("membership over time", problems)
 
     # JSON validity and schemas (the schemas are the published ones, read from dist)
     problems = []

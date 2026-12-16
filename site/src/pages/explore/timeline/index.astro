@@ -44,8 +44,9 @@ import { path } from '../../../lib/urls';
     import { esc, n, steps } from '../../../scripts/charts';
     import { getJson, params, setParams } from '../../../scripts/explore';
     import { renderMap, type MapEntry } from '../../../scripts/map';
+    import { membersByYear, periodIn, spans, type Dated, type Span } from '../../../scripts/timeline';
 
-    interface Roster { id: string; name: string | null; type: string; status: string; joined: string | null; left: string | null; current: boolean; link: string | null }
+    interface Roster extends Dated { id: string; name: string | null; type: string; status: string; current: boolean; link: string | null }
 
     const root = document.querySelector<HTMLElement>('[data-explorer="timeline"]')!;
     const base = root.dataset.base!;
@@ -62,8 +63,8 @@ import { path } from '../../../lib/urls';
     const caption = figure.querySelector<HTMLElement>('[data-caption]')!;
     legend.innerHTML = '<li><span class="swatch g-m" aria-hidden="true"></span>Member in that year</li><li><span class="swatch g-f" aria-hidden="true"></span>Left before that year</li>';
 
-    const year = (d: string | null) => (d && /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : null);
-    let entries: { id: string; name: string; from: number; to: number | null }[] = [];
+    // A re-admitted member has one span per period, earlier periods first (contract 5.4).
+    let entries: { id: string; name: string; spans: Span[] }[] = [];
     let series: { year: number; value: number }[] = [];
     let title = '';
     let timer = 0;
@@ -83,9 +84,10 @@ import { path } from '../../../lib/urls';
       yearLabel.textContent = String(y);
       const data: Record<string, MapEntry> = {};
       for (const e of entries) {
-        if (e.from > y) continue;
-        if (e.to !== null && e.to <= y) data[e.id] ??= ['g-f', `left in ${e.to}`, '', e.name];
-        else data[e.id] = ['g-m', `member in ${y}`, String(e.from), e.name];
+        const now = periodIn(e.spans, y);
+        const gone = e.spans.filter((s) => s.to !== null && s.to <= y).pop();
+        if (now) data[e.id] = ['g-m', `member in ${y}`, String(now.from), e.name];
+        else if (gone) data[e.id] ??= ['g-f', `left in ${gone.to}`, '', e.name];
       }
       void renderMap(figure, data, zoom);
       const count = series.find((p) => p.year === y)?.value ?? 0;
@@ -102,10 +104,12 @@ import { path } from '../../../lib/urls';
       title = `${doc.data.name}${doc.data._acronym ? ` (${doc.data._acronym})` : ''}`;
       input.value = `${id} — ${title}`;
       const countries = doc.data._roster.filter((r) => r.type === 'country' || r.type === 'territory');
-      entries = countries
-        .filter((r) => year(r.joined) !== null)
-        .map((r) => ({ id: r.id, name: r.name ?? r.id, from: year(r.joined)!, to: year(r.left) }));
+      entries = countries.flatMap((r) => {
+        const s = spans(r);
+        return s ? [{ id: r.id, name: r.name ?? r.id, spans: s }] : [];
+      });
       const undated = countries.length - entries.length;
+      const readmitted = entries.filter((e) => e.spans.length > 1).length;
       if (entries.length < Math.max(3, countries.length * 0.3)) {
         series = [];
         chart.innerHTML = '';
@@ -115,17 +119,19 @@ import { path } from '../../../lib/urls';
         setParams({ id, year: null });
         return;
       }
-      const first = Math.min(...entries.map((e) => e.from));
-      series = [];
-      for (let y = first; y <= thisYear; y++) series.push({ year: y, value: entries.filter((e) => e.from <= y && (e.to === null || e.to > y)).length });
+      series = membersByYear(entries.map((e) => e.spans), thisYear);
+      const first = series[0].year;
       range.min = String(first);
       range.max = String(thisYear);
-      status.innerHTML = `<a href="${esc(`${base}blocks/${id.toLowerCase()}/`)}">${esc(title)}</a>: ${entries.length} dated entries${undated ? `; ${undated} without a joining date are not shown` : ''}.`;
-      const rows = series.filter((p, i) => i === 0 || p.value !== series[i - 1].value);
+      status.innerHTML = `<a href="${esc(`${base}blocks/${id.toLowerCase()}/`)}">${esc(title)}</a>: ${entries.length} dated entries${readmitted ? `, the earlier periods of ${readmitted} re-admitted ${readmitted === 1 ? 'member' : 'members'} included` : ''}${undated ? `; ${undated} without a joining date are not shown` : ''}.`;
+      // Every year in which an entry joined or left, also when the count stays the same (Greece left
+      // the Council of Europe in 1970, the year another member joined).
+      const events = new Set(entries.flatMap((e) => e.spans.flatMap((s) => (s.to === null ? [s.from] : [s.from, s.to]))));
+      const rows = series.filter((p, i) => i === 0 || p.value !== series[i - 1].value || events.has(p.year));
       table.innerHTML = `<table class="data"><thead><tr><th scope="col">Year</th><th scope="col" class="num">Members</th><th scope="col">Joined</th><th scope="col">Left</th></tr></thead><tbody>${rows
         .map((p) => {
-          const joined = entries.filter((e) => e.from === p.year).map((e) => esc(e.name)).join(', ');
-          const left = entries.filter((e) => e.to === p.year).map((e) => esc(e.name)).join(', ');
+          const joined = entries.filter((e) => e.spans.some((s) => s.from === p.year)).map((e) => esc(e.name)).join(', ');
+          const left = entries.filter((e) => e.spans.some((s) => s.to === p.year)).map((e) => esc(e.name)).join(', ');
           return `<tr><td>${p.year}</td><td class="num">${n(p.value)}</td><td>${joined}</td><td>${left}</td></tr>`;
         })
         .join('')}</tbody></table>`;

@@ -26,6 +26,7 @@ import { blockEmbeddable } from '../../../lib/embed';
 import { designRows } from '../../../lib/design';
 import { meta } from '../../../lib/meta';
 import { steps } from '../../../scripts/charts';
+import { membersByYear, spans, type Span } from '../../../scripts/timeline';
 import { blockLd } from '../../../lib/jsonld';
 import { agreementStatusLabel, agreementTypeLabel, kindSummary, partyRoleLabel, showsRole } from '../../../lib/agreements';
 import { agreementPath, blockJson, blockMd, blockPath, countryPath, path, reportErrorUrl, sourceUrl, topicPath, typePath, wikidataUrl } from '../../../lib/urls';
@@ -65,15 +66,12 @@ const orgCount = current.length - countryCount;
 const countryRows = b ? b._roster.filter((r) => r.type === 'country' || r.type === 'territory') : [];
 const dated = countryRows.filter((r) => r.joined).length;
 const hasTimeline = dated >= 3 && dated >= countryRows.length * 0.3;
-// Membership over time (SPEC §6.5, item 6): the same series as the accession timeline explorer.
-const year = (d: string | null) => (d && /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : null);
+// Membership over time (SPEC §6.5, item 6): the same series as the accession timeline explorer,
+// earlier periods of re-admitted members included (contract 5.4).
 const thisYear = Number(meta.data.build_date.slice(0, 4));
-const timeEntries = countryRows.filter((r) => year(r.joined) !== null).map((r) => ({ from: year(r.joined)!, to: year(r.left) }));
-const series: { year: number; value: number }[] = [];
-if (hasTimeline) {
-  const first = Math.min(...timeEntries.map((e) => e.from));
-  for (let y = first; y <= thisYear; y++) series.push({ year: y, value: timeEntries.filter((e) => e.from <= y && (e.to === null || e.to > y)).length });
-}
+const timeEntries = countryRows.map(spans).filter((s): s is Span[] => s !== null);
+const series = hasTimeline ? membersByYear(timeEntries, thisYear) : [];
+const readmitted = timeEntries.filter((s) => s.length > 1).length;
 const seriesChanges = series.filter((p, i) => i === 0 || p.value !== series[i - 1].value);
 // Columns that would be empty or the same in every row are left out.
 const cols = (rows: typeof listed) => ({
@@ -479,7 +477,7 @@ const toc = b
                   <h3 id="growth">Membership over time</h3>
                   <figure class="chart" set:html={steps({ points: series, title: `${b.name}: member countries and territories by year` })} />
                   <p class="muted small">
-                    {`Countries and territories that were members in each year, from the joining and leaving dates: ${num(dated)} of ${num(countryRows.length)} have a joining date${dated < countryRows.length ? `; the other ${num(countryRows.length - dated)} are not counted` : ''}.`}
+                    {`Countries and territories that were members in each year, from the joining and leaving dates: ${num(dated)} of ${num(countryRows.length)} have a joining date${dated < countryRows.length ? `; the other ${num(countryRows.length - dated)} are not counted` : ''}${readmitted ? `; the earlier ${readmitted === 1 ? 'membership of 1 re-admitted member is' : `memberships of ${num(readmitted)} re-admitted members are`} counted too` : ''}.`}
                     <span class="js-only">
                       {' '}
                       <a href={path(`explore/timeline/?id=${encodeURIComponent(b.id)}`)}>Play the accession timeline</a>.
