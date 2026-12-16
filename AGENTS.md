@@ -301,5 +301,9 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
 - The dedicated server must answer like GitHub Pages did (`deploy/ax42/caddy/internacia-site.caddy`):
   `Access-Control-Allow-Origin: *` everywhere, and an explicit UTF-8 type for each text format,
   because the server's `mime.types` gives `.md`, `.csv` and `.txt` without a charset. A new text
-  file type needs its line there. Never commit the server's address or a key: they are repository
-  variables and the `ax42` environment's secret.
+  file type needs its line there, and in `EXTENSIONS` of `site/scripts/precompress.mjs`, which
+  writes the `.br` files that Caddy's `precompressed br` serves (deploy-ax42 job only; never on
+  `site/dist`). The snippet also sends `nosniff` and HSTS, and no frame restrictions: other sites
+  frame `/embed/`. A change to the snippet reaches the server only when a maintainer copies it and
+  reloads Caddy (`deploy/ax42/README.md`). Never commit the server's address or a key: they are
+  repository variables and the `ax42` environment's secret.

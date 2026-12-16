@@ -994,9 +994,16 @@ Files are in [`deploy/ax42/`](../deploy/ax42/); the steps are in its README.
   `Access-Control-Allow-Origin: *` on all of them (widgets and the JSON API are read from other
   origins), UTF-8 charset on Markdown, CSV and text files, `404.html` with status 404, gzip (and
   zstd), `Cache-Control: max-age=600`. Files under `/_astro/` (content-hashed names) are cached
-  for a year. A directory URL without its slash redirects with 308 (Pages: 301).
+  for a year. A directory URL without its slash redirects with 308 (Pages: 301). From v1.1.0 it
+  also sends `X-Content-Type-Options: nosniff` and `Strict-Transport-Security: max-age=31536000`
+  (this host only, no preload; no frame restrictions, since other sites frame `/embed/`), gives
+  404 responses `max-age=600`, and serves Brotli files made at deploy time (`precompressed br`):
+  `/agreements/` goes out at 105 KB instead of 146 KB (zstd). The server applies the snippet
+  when a maintainer copies it and reloads Caddy (`deploy/ax42/README.md`, step 6).
 - **Deploy.** The `deploy-ax42` job of `site.yml` takes the same build as Pages (the
-  `github-pages` artifact), compresses it with zstd and pipes it over SSH to the user
+  `github-pages` artifact), adds a `.br` file beside each text file of at least 1 KB
+  (`site/scripts/precompress.mjs`, Brotli quality 11: 341 MB of text to 64 MB, about 26,000
+  files), compresses it with zstd and pipes it over SSH to the user
   `internacia-deploy`. That user's key can run only `internacia-receive` (`restrict,command=…`,
   in an `authorized_keys` that belongs to root). `deploy <sha>` unpacks into
   `releases/<time>-<sha>/` and refuses links and special files, an upload over 8 GB, a build

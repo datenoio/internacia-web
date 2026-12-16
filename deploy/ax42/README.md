@@ -91,6 +91,38 @@ upload is refused, or if the server does not return this build's `index.html` at
 4. Keep the Pages deploy until the server has run for a while. Moving back is step 1 in reverse.
    Keep the Pages site published after that too: it redirects `datenoio.github.io/internacia-web/`.
 
+## 6. Security headers and Brotli files (to do)
+
+`caddy/internacia-site.caddy` adds `X-Content-Type-Options: nosniff` and
+`Strict-Transport-Security: max-age=31536000` (this host only, no preload), gives 404 responses
+`max-age=600` (a missing `/_astro/` file got the year-long immutable cache), and serves
+`<file>.br` to clients that accept Brotli (`precompressed br`). The `deploy-ax42` job writes the
+`.br` files with `site/scripts/precompress.mjs`: about 26,000 files, 64 MB more per release.
+
+1. Copy `caddy/internacia-site.caddy` to `<compose-dir>/caddy/internacia/`.
+2. Validate and reload:
+
+   ```bash
+   docker compose exec -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+   ```
+
+3. Check:
+
+   ```bash
+   curl -sI https://internacia.io/ | grep -i -E 'strict-transport|x-content-type'
+   curl -s -o /dev/null -w '%{size_download}\n' -H 'Accept-Encoding: br' https://internacia.io/agreements/
+   curl -sI https://internacia.io/_astro/missing.js | grep -i cache-control
+   ```
+
+   The second prints about 105,000 once a deploy has written the `.br` files, and the third
+   `max-age=600`. The steps can come before or after that deploy: without `.br` files Caddy
+   compresses on the fly as before, and Caddy without `precompressed` serves the files as is.
+
+HSTS makes browsers that visited refuse plain HTTP and certificate errors for a year. Moving back
+to Pages (step 5 in reverse) then works only once Pages has a certificate for `internacia.io`
+again; until then those browsers cannot open the site.
+
 ## Operations
 
 With the deploy key: `ssh internacia-deploy@<host> list` and `ssh internacia-deploy@<host> rollback`.
