@@ -196,6 +196,13 @@ export interface Agreement {
   [key: string]: unknown;
 }
 
+// An earlier period of a re-admitted member (contract 5.4, includes[].prior_periods).
+export interface PriorPeriod {
+  joined: string | null;
+  left: string | null;
+  note: string | null;
+}
+
 export interface CountryMembership {
   block_id: string;
   block_name: string;
@@ -209,6 +216,8 @@ export interface CountryMembership {
   role: string | null;
   note: string | null;
   current: boolean;
+  // Only on re-admitted members, oldest first.
+  prior_periods?: PriorPeriod[];
 }
 
 export interface BorderStatus {
@@ -312,6 +321,8 @@ export interface RosterEntry {
   current: boolean;
   link: 'country' | 'block' | null;
   flag_emoji: string | null;
+  // Only on re-admitted members, oldest first.
+  prior_periods?: PriorPeriod[];
 }
 
 export interface BlockRef {

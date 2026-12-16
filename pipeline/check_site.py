@@ -21,6 +21,9 @@ Runs after `astro build`. Fails (exit 1) when any check fails:
                     trading partners are the same in HTML, Markdown, JSON and on its map, come
                     from agreements that cover both countries, and hold both ways; the agreements
                     by year explorer has each agreement with a signing date once
+- earlier periods   the earlier periods of re-admitted members (contract 5.4) are the release's
+                    membership_prior_periods rows, on both cards and in their Markdown and JSON
+                    twins and the members CSV
 - JSON validity     every API file parses, carries meta.data_version and matches its JSON Schema
 - internal links    every site-internal href/src points to a built file
 - redirects         every alias page points to an existing card (moved IDs: an agreement card)
@@ -464,6 +467,50 @@ def run(dist: Path, generated: Path, lock_path: Path, cache_root: Path) -> Repor
             if noted and not (BORDER_EVIDENCE_NOTE in html and BORDER_EVIDENCE_NOTE in md):
                 problems.append(f"country {code}: border status evidence note missing (HTML or Markdown)")
     report.check("route roles and border status", problems)
+
+    # Contract 5.4: earlier periods of re-admitted members, in every form, against the table
+    problems = []
+    with duckdb.connect(str(db), read_only=True) as con:
+        rows = con.execute(
+            'SELECT intblock_id, country_code, joined, "left", note FROM membership_prior_periods'
+        ).fetchall()
+    expected: dict[tuple[str, str], list[dict]] = {}
+    for bid, code, joined, left, note in rows:
+        expected.setdefault((bid, code), []).append({"joined": joined, "left": left, "note": note})
+    for periods in expected.values():
+        periods.sort(key=lambda x: (x["joined"] or "", x["left"] or ""))
+    span = lambda x: (
+        f"{x['joined']} to {x['left']}" if x["joined"] and x["left"]
+        else f"from {x['joined']}" if x["joined"] else f"until {x['left']}" if x["left"] else "dates unknown"
+    )
+    found_blocks = {(b["id"], r["id"]) for b in blocks for r in b["_roster"] if r.get("prior_periods")}
+    found_countries = {(m["block_id"], c["code"]) for c in countries for m in c["_memberships"] if m.get("prior_periods")}
+    if found_blocks != set(expected) or found_countries != set(expected):
+        problems.append(
+            f"{len(expected)} members with earlier periods in membership_prior_periods, "
+            f"{len(found_blocks)} on intblock rosters, {len(found_countries)} on country cards"
+        )
+    row_html = lambda html, attr, value: " ".join(
+        re.findall(rf'<tr[^>]*\bdata-{attr}="{re.escape(value)}"[^>]*>(.*?)</tr>', html, re.S)
+    )
+    md_row = lambda md, first: " ".join(l for l in md.splitlines() if l.startswith(f"| {first} |"))
+    for (bid, code), periods in sorted(expected.items()):
+        spans = [span(x) for x in periods]
+        slug = bid.lower()
+        doc = json.loads((dist / f"api/v1/blocks/{bid}.json").read_text(encoding="utf-8"))
+        j = next((r.get("prior_periods") for r in doc["data"]["_roster"] if r["id"] == code), None)
+        h = row_html((dist / f"blocks/{slug}/index.html").read_text(encoding="utf-8"), "member", code)
+        m = md_row((dist / f"blocks/{slug}.md").read_text(encoding="utf-8"), code)
+        c = next((r["prior_periods"] for r in csv.DictReader(io.StringIO((dist / f"blocks/{slug}/members.csv").read_text(encoding="utf-8"))) if r["id"] == code), "")
+        if j != periods or not all(f"Earlier period: {s}" in h and s in m and s in c for s in spans):
+            problems.append(f"block {bid}: earlier periods of {code} differ (JSON, HTML, Markdown or CSV)")
+        cdoc = json.loads((dist / f"api/v1/countries/{code}.json").read_text(encoding="utf-8"))
+        j = next((r.get("prior_periods") for r in cdoc["data"]["_memberships"] if r["block_id"] == bid), None)
+        h = row_html((dist / f"countries/{code.lower()}/index.html").read_text(encoding="utf-8"), "block", bid)
+        m = md_row((dist / f"countries/{code.lower()}.md").read_text(encoding="utf-8"), bid)
+        if j != periods or not all(f"Earlier period: {s}" in h and s in m for s in spans):
+            problems.append(f"country {code}: earlier periods in {bid} differ (JSON, HTML or Markdown)")
+    report.check("earlier periods", problems)
 
     # JSON validity and schemas (the schemas are the published ones, read from dist)
     problems = []

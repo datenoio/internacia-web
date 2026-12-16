@@ -23,9 +23,21 @@ import {
   partyRoleLabel,
   showsRole,
 } from './agreements';
-import { blockById, type Agreement, type AgreementRef, type Block, type Country } from './data';
+import { blockById, type Agreement, type AgreementRef, type Block, type Country, type PriorPeriod } from './data';
 import { BORDER_EVIDENCE_NOTE, borderStatusText, designRows } from './design';
-import { blocktypeDeprecated, blocktypeLabel, enumLabel, nativeNameList, num, roleLabel, statusDeprecated, statusLabel, topicLabel, vocabLabel } from './format';
+import {
+  blocktypeDeprecated,
+  blocktypeLabel,
+  enumLabel,
+  nativeNameList,
+  num,
+  priorPeriodsText,
+  roleLabel,
+  statusDeprecated,
+  statusLabel,
+  topicLabel,
+  vocabLabel,
+} from './format';
 import { meta } from './meta';
 import { absolute, agreementJson, agreementPath, blockJson, blockPath, countryJson, countryPath } from './urls';
 
@@ -70,6 +82,17 @@ const withRole = <T extends { role: string | null }>(rows: T[], headers: string[
   rows.some((r) => r.role)
     ? [[...headers, 'Route role'], rows.map((r) => [...cells(r), roleLabel(r.role)])]
     : [headers, rows.map(cells)];
+
+// Earlier periods of re-admitted members (contract 5.4) as a column, before any route role column
+// (check_site.py reads route roles from the last one); left out when no row has any.
+const withEarlier = <T extends { prior_periods?: PriorPeriod[] }>(
+  rows: T[],
+  headers: string[],
+  cells: (r: T) => unknown[],
+): [string[], (r: T) => unknown[]] =>
+  rows.some((r) => r.prior_periods?.length)
+    ? [[...headers, 'Earlier periods'], (r) => [...cells(r), priorPeriodsText(r.prior_periods)]]
+    : [headers, cells];
 
 // A table without the columns that are empty in every row (the first `keep` columns stay).
 const compact = (headers: string[], rows: unknown[][], keep: number): [string[], unknown[][]] => {
@@ -181,9 +204,19 @@ export function countryMarkdown(c: Country): string {
       ['Gini index', indicator(c.gini)],
     ]),
     `\n## Current memberships (${current.length})\n`,
-    table(...withRole(current, ['ID', 'Organization', 'Type', 'Status', 'Joined'], (m) => [m.block_id, m.block_name, blocktypeLabel(m.blocktype), status(m.status), m.joined])),
+    table(
+      ...withRole(
+        current,
+        ...withEarlier(current, ['ID', 'Organization', 'Type', 'Status', 'Joined'], (m) => [m.block_id, m.block_name, blocktypeLabel(m.blocktype), status(m.status), m.joined]),
+      ),
+    ),
     `\n## Former memberships and memberships of historical organizations (${former.length})\n`,
-    table(...withRole(former, ['ID', 'Organization', 'Status', 'Joined', 'Left'], (m) => [m.block_id, m.block_name, status(m.status), m.joined, m.left])),
+    table(
+      ...withRole(
+        former,
+        ...withEarlier(former, ['ID', 'Organization', 'Status', 'Joined', 'Left'], (m) => [m.block_id, m.block_name, status(m.status), m.joined, m.left]),
+      ),
+    ),
     `\n## Trade agreements (${c._trade_agreements.length})\n\n${
       c._trade_agreements.length ? `${kindSummary(c._trade_agreements, num)}.\n\n` : ''
     }${COUNTRY_AGREEMENTS_NOTE}\n\n${table(
@@ -279,24 +312,30 @@ export function blockMarkdown(b: Block): string {
     b.membership_applicability === 'not_applicable' && !b._roster.length
       ? 'This record has no country or organization roster by design (membership not applicable).'
       : table(
-          ...withRole(b._active ? current : b._roster, ['Code', 'Name', 'Type', 'Status', 'Joined'], (r) => [
-            r.id,
-            r.name,
-            enumLabel('include_type', r.type),
-            status(r.status),
-            r.joined,
-          ]),
+          ...withRole(
+            b._active ? current : b._roster,
+            ...withEarlier(b._active ? current : b._roster, ['Code', 'Name', 'Type', 'Status', 'Joined'], (r) => [
+              r.id,
+              r.name,
+              enumLabel('include_type', r.type),
+              status(r.status),
+              r.joined,
+            ]),
+          ),
         ),
     b._active && other.length
       ? `\n## Former participants (${other.length})\n\n${table(
-          ...withRole(other, ['Code', 'Name', 'Type', 'Status', 'Joined', 'Left'], (r) => [
-            r.id,
-            r.name,
-            enumLabel('include_type', r.type),
-            status(r.status),
-            r.joined,
-            r.left,
-          ]),
+          ...withRole(
+            other,
+            ...withEarlier(other, ['Code', 'Name', 'Type', 'Status', 'Joined', 'Left'], (r) => [
+              r.id,
+              r.name,
+              enumLabel('include_type', r.type),
+              status(r.status),
+              r.joined,
+              r.left,
+            ]),
+          ),
         )}`
       : '',
     b._trade_agreement || b._party_to_agreements.length

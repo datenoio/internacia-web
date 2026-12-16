@@ -172,8 +172,14 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   `release.without_derived_dates` drops these columns from `SELECT * FROM trade_agreements`, so an
   agreement's record is the export's. Read any other table with `SELECT *` the same way, or
   `write_json` fails with "Object of type date is not JSON serializable". The earlier periods of
-  re-admitted members (`membership_prior_periods`, 48 in v5.4.0) reach the block JSON as
-  `includes[].prior_periods` from the intblocks export; no card shows them yet.
+  re-admitted members (`membership_prior_periods`, 48 in v5.4.0) come from the intblocks
+  export's `includes[].prior_periods` (`derive.prior_periods`, oldest first). Both cards show
+  them under the name ("Earlier period: …", `priorPeriodText` in `lib/format.ts`), the Markdown
+  twins in an "Earlier periods" column placed before "Route role" (`check_site.py` reads roles
+  from the last column), the members CSV in a last `prior_periods` column, and the JSON rows in
+  `prior_periods`, only on rows that have any. `check_site.py` ("earlier periods") compares
+  each form with the table. The membership-over-time charts still count the current period
+  only.
 - Card border facts come from the `border_status` table (note, dates, sources): `derive.py`
   applies the `country_borders` view's rule (a row without `until` is current) and
   `check_border_rule` fails the build if the result differs from the view. The view runs on DuckDB

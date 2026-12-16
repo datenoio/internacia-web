@@ -28,6 +28,16 @@ def include_is_current(include: dict, block: dict) -> bool:
     return include.get("status") != "former_member" and not include.get("left") and block_is_active(block)
 
 
+def prior_periods(include: dict) -> list[dict]:
+    """Earlier periods of a re-admitted member (contract 5.4, `includes[].prior_periods`; the
+    `membership_prior_periods` table), oldest first. Each has `joined`, `left` and `note`."""
+    periods = [
+        {"joined": p.get("joined"), "left": p.get("left"), "note": p.get("note")}
+        for p in include.get("prior_periods") or []
+    ]
+    return sorted(periods, key=lambda p: (p["joined"] or "", p["left"] or ""))
+
+
 _STOPWORDS = {"of", "the", "and", "for", "in", "on", "to", "de", "la", "du", "des", "et", "y"}
 
 
@@ -223,6 +233,7 @@ def derive_countries(release: Release, similar: dict[str, list[dict]], alias_not
                     "role": inc.get("role"),
                     "note": inc.get("note"),
                     "current": include_is_current(inc, block),
+                    **({"prior_periods": periods} if (periods := prior_periods(inc)) else {}),
                 }
             )
 
@@ -326,6 +337,7 @@ def derive_blocks(release: Release, similar: dict[str, list[dict]], alias_notes:
                     "current": include_is_current(inc, block),
                     "link": link,
                     "flag_emoji": countries[inc["id"]].get("flag_emoji") if link == "country" else None,
+                    **({"prior_periods": periods} if (periods := prior_periods(inc)) else {}),
                 }
             )
         roster.sort(key=lambda r: (not r["current"], (r["name"] or r["id"]).casefold()))

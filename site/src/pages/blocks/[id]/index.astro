@@ -14,6 +14,7 @@ import {
   enumLabel,
   humanize,
   num,
+  priorPeriodText,
   roleDescription,
   roleLabel,
   splitCode,
@@ -404,6 +405,7 @@ const toc = b
                                 (r.name ?? r.id)
                               )}
                               {r.note && <div class="muted small">{r.note}</div>}
+                              {r.prior_periods?.map((p) => <div class="muted small">Earlier period: {priorPeriodText(p)}</div>)}
                             </td>
                             <td>
                               <code>{r.id}</code>
@@ -452,6 +454,7 @@ const toc = b
                                 (r.name ?? r.id)
                               )}
                               {r.note && <div class="muted small">{r.note}</div>}
+                              {r.prior_periods?.map((p) => <div class="muted small">Earlier period: {priorPeriodText(p)}</div>)}
                             </td>
                             <td>
                               <code>{r.id}</code>

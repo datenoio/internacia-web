@@ -1,5 +1,5 @@
 // Display helpers: labels from internacia-db vocabularies, numbers and dates.
-import { blocktypeById, labels } from './data';
+import { blocktypeById, labels, type PriorPeriod } from './data';
 
 const numberFormat = new Intl.NumberFormat('en');
 
@@ -23,6 +23,13 @@ export const roleLabel = (role: string | null | undefined): string =>
   role ? (labels().include_roles?.[role]?.name ?? humanize(role)) : '';
 export const roleDescription = (role: string | null | undefined): string =>
   role ? (labels().include_roles?.[role]?.description ?? '') : '';
+
+// Earlier periods of a re-admitted member (contract 5.4): "1949-08-09 to 1970-12-31", then the
+// period's note. check_site.py looks for the range on cards and in twins.
+export const priorPeriodRange = (p: PriorPeriod): string =>
+  p.joined && p.left ? `${p.joined} to ${p.left}` : p.joined ? `from ${p.joined}` : p.left ? `until ${p.left}` : 'dates unknown';
+export const priorPeriodText = (p: PriorPeriod): string => (p.note ? `${priorPeriodRange(p)}. ${p.note}` : priorPeriodRange(p));
+export const priorPeriodsText = (periods: PriorPeriod[] | undefined): string => (periods ?? []).map(priorPeriodText).join('; ');
 
 // Institutional design (contract 4.1) from institutional_design.yaml: subfields in the catalog's
 // order, values with their labels. Open enums: an unknown value shows as its humanized key.
