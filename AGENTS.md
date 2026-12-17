@@ -308,3 +308,10 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   frame `/embed/`. A change to the snippet reaches the server only when a maintainer copies it and
   reloads Caddy (`deploy/ax42/README.md`). Never commit the server's address or a key: they are
   repository variables and the `ax42` environment's secret.
+- `site/package.json` overrides `@emnapi/runtime` to `2.0.0-beta.3` under `@napi-rs/wasm-runtime`.
+  `@astrojs/astro2tsx` (through `@astrojs/check`) loads its WASM module through the hoisted
+  `@napi-rs/wasm-runtime` 1.2.7, which uses the hoisted `@emnapi/core` and its own
+  `@emnapi/runtime` 1.x. From astro 7.5 the hoisted core is 2.0.0-beta.3; with a 1.x runtime the
+  module registers no exports and `astro check` fails with "convertToTsx is not a function". Drop
+  the override when `npm run check` passes without it. TypeScript 7 waits for `@astrojs/check`
+  too: 0.9.12 accepts `^5.0.0 || ^6.0.0` only.
