@@ -314,4 +314,5 @@ The site build fails if `site/src/generated/meta.json` is missing: run the pipel
   `@emnapi/runtime` 1.x. From astro 7.5 the hoisted core is 2.0.0-beta.3; with a 1.x runtime the
   module registers no exports and `astro check` fails with "convertToTsx is not a function". Drop
   the override when `npm run check` passes without it. TypeScript 7 waits for `@astrojs/check`
-  too: 0.9.12 accepts `^5.0.0 || ^6.0.0` only.
+  too: 0.9.12 accepts `^5.0.0 || ^6.0.0` only, so `.github/dependabot.yml` ignores TypeScript
+  major updates until a release of `@astrojs/check` accepts 7.
