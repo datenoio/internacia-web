@@ -20,6 +20,7 @@ dropped on 2026-12-16 (SPEC §9.3); entity names still appear in every language 
 Address: <https://internacia.io/> (the old <https://datenoio.github.io/internacia-web/> redirects there).
 
 - Specification: [docs/SPEC.md](docs/SPEC.md)
+- Changes from version to version: [CHANGELOG.md](CHANGELOG.md)
 - Guide for AI coding agents: [AGENTS.md](AGENTS.md)
 
 ## What the site offers

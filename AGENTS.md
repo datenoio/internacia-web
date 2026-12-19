@@ -82,6 +82,33 @@ Run from the repository root, in this order:
 
 The site build fails if `site/src/generated/meta.json` is missing: run the pipeline first.
 
+## Releases
+
+- **Every pull request adds its line to [CHANGELOG.md](CHANGELOG.md)**, under `## [Unreleased]`,
+  in the group that fits (Added, Changed, Deprecated, Removed, Fixed, Security), with the pull
+  request number. Say what changes for the reader of the site or for the maintainer, not which
+  files moved. A data move names the internacia-db release and contract, and only the data
+  changes the site shows. Group dependency bumps in one "Dependencies" line. A pull request that
+  changes nothing outside the repository's own docs needs no line. The data bump workflow writes
+  no line: add it in the pull request that merges the bump.
+- **Versions** ([Semantic Versioning](https://semver.org/)) follow what readers of the site, people
+  and machines, depend on:
+  - MAJOR: a break for machine readers: a field of `/api/v1/` or of a JSON twin removed or
+    renamed, a URL gone without a redirect, a change to the embed interface (`widget.js`,
+    `<internacia-embed>`, `/embed/` parameters);
+  - MINOR: new pages, sections, fields or explorers, or a move to a newer internacia-db release;
+  - PATCH: fixes, dependency bumps, CI and deploy changes.
+- **To release** vX.Y.Z, open one pull request that:
+  - renames `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, adds the line "Built from
+    internacia-db vA.B.C (contract A.B)", and opens a new empty `## [Unreleased]` above it;
+  - updates the compare links at the end of CHANGELOG.md;
+  - sets the version: `(cd site && npm version X.Y.Z --no-git-tag-version)` changes
+    `package.json` and `package-lock.json`;
+  - updates "Latest release" in README.md.
+
+  After the merge, publish the release from `main` with the section as its notes:
+  `gh release create vX.Y.Z --target main --title "internacia-web vX.Y.Z" --notes-file <file>`.
+
 ## Gotchas
 
 - `compressHTML` is off in `site/astro.config.mjs`: Astro's compression drops the space between
