@@ -11,6 +11,11 @@ file lists them only where they change what the site shows.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-19
+
+Built from [internacia-db v5.4.0](https://github.com/datenoio/internacia-db/releases/tag/v5.4.0)
+(contract 5.4), like 1.1.0.
+
 ### Changed
 
 - The AX42 server serves Brotli files made at deploy time (`site/scripts/precompress.mjs`,
@@ -176,6 +181,7 @@ The site had no versions before 1.0.0. The milestones and data moves, by pull re
   for the map's count mode instead of the 378 KB `memberships.json`
   ([#44](https://github.com/datenoio/internacia-web/pull/44)).
 
-[Unreleased]: https://github.com/datenoio/internacia-web/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/datenoio/internacia-web/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/datenoio/internacia-web/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/datenoio/internacia-web/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/datenoio/internacia-web/releases/tag/v1.0.0
